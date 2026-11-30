@@ -62,8 +62,8 @@ export interface CatalogBatch {
 
 /**
  * One listing as a shop's list page shows it (§7.2): its price and whether
- * it can be bought. Pre-order isn't here: no shop marks it on a list, so it
- * is read from the listing's title where it's written.
+ * it can be bought. Pre-order is read from the listing's title where it's
+ * written, unless the shop says so itself.
  */
 export interface ParsedStock {
   externalId: string;
@@ -72,6 +72,11 @@ export interface ParsedStock {
   available: boolean;
   /** The shop's count, when it keeps one for every option; else null. */
   stockQty: number | null;
+  /**
+   * Whether the shop lists it as a pre-order — Candlelight's pre-order
+   * category, its titles saying nothing. Absent: the title decides.
+   */
+  preOrder?: boolean;
 }
 
 /** One list page's listings. */

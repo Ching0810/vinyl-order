@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { ShopFetchError } from '../src/catalog/shop-fetcher';
+import type { CatalogBatch, ParsedStock } from '../src/catalog/supplier-adapter';
 import { ShopPageUnreadable } from '../src/catalog/supplier-adapter';
 import { CANDLELIGHT, WacaAdapter } from '../src/catalog/waca-adapter';
 
 /**
  * The WACA adapter, for Candlelight (docs/design/tracker.md §6): product
- * pages into offers. Its catalog comes with step 11b.
+ * pages into offers; the list of every product into the catalog, and with
+ * the pre-order category, into price and stock — in one walk.
  *
  * The fixtures are the shop's public pages (2026-11-30), trimmed to what is
  * read. A fake fetch answers from them, so nothing here reaches the shop.
@@ -123,6 +125,16 @@ describe('WACA adapter (e2e)', () => {
       expect((await adapter.fetchOffer(USED)).barcode).toBe('4988005123456');
     });
 
+    it('a link with the name after the id, as older listings have', async () => {
+      const { adapter, fetcher } = candlelight({ [USED]: fixture('waca-used-in-stock.html') });
+
+      await adapter.fetchOffer(
+        'https://www.candlelightrecords.tw/product/detail/2734420/john-coltrane-my-favorite-things',
+      );
+
+      expect(fetcher.asked).toEqual([USED]);
+    });
+
     it('fetches the page at its canonical address, whatever was pasted', async () => {
       const { adapter, fetcher } = candlelight({ [USED]: fixture('waca-used-in-stock.html') });
 
@@ -137,7 +149,7 @@ describe('WACA adapter (e2e)', () => {
       ['another shop', 'https://www.thtrecords.com/product/detail/2734420'],
       ['not a product page', 'https://www.candlelightrecords.tw/product/all?page=1'],
       ['an id that is not one', 'https://www.candlelightrecords.tw/product/detail/abc'],
-      ['below a product page', 'https://www.candlelightrecords.tw/product/detail/2734420/x'],
+      ['below a product page', 'https://www.candlelightrecords.tw/product/detail/2734420/x/y'],
       ['not a URL', 'candlelightrecords.tw/product/detail/2734420'],
     ])('refuses %s without fetching', async (_case, url) => {
       const { adapter, fetcher } = candlelight({});
@@ -190,14 +202,158 @@ describe('WACA adapter (e2e)', () => {
     });
   });
 
-  it("walks no catalog yet: step 11b's", async () => {
-    const { adapter, fetcher } = candlelight({});
-    const walked: unknown[] = [];
+  describe('the catalog and its stock, in one walk', () => {
+    const ORIGIN = 'https://www.candlelightrecords.tw';
+    const LIST_1 = `${ORIGIN}/product/all?page=1`;
+    const LIST_2 = `${ORIGIN}/product/all?page=2`;
+    const PRE_ORDERS = `${ORIGIN}/category/159866?page=1`;
+    const shop = {
+      [LIST_1]: fixture('waca-list-1.html'),
+      [LIST_2]: fixture('waca-list-2.html'),
+      [PRE_ORDERS]: fixture('waca-pre-order-category.html'),
+    };
 
-    for await (const batch of adapter.syncCatalog()) walked.push(batch);
-    for await (const batch of adapter.syncStock()) walked.push(batch);
-    expect(walked).toEqual([]);
-    expect(await adapter.syncPopular()).toEqual([]);
-    expect(fetcher.asked).toHaveLength(0);
+    const catalogOf = async (adapter: WacaAdapter) => {
+      const batches: CatalogBatch[] = [];
+      for await (const batch of adapter.syncCatalog()) batches.push(batch);
+      return batches;
+    };
+    const stockOf = async (adapter: WacaAdapter) => {
+      const entries: ParsedStock[] = [];
+      for await (const batch of adapter.syncStock()) entries.push(...batch.entries);
+      return entries;
+    };
+
+    it('the catalog: every card, to the last page the pagination names', async () => {
+      const { adapter, fetcher } = candlelight(shop);
+
+      const batches = await catalogOf(adapter);
+
+      expect(fetcher.asked).toEqual([LIST_1, LIST_2]);
+      expect(batches.map((batch) => batch.listedByIndex)).toEqual([true, true]);
+      expect(batches[0].entries[0]).toEqual({
+        externalId: '2598928',
+        url: page(2598928),
+        // Its entities decoded.
+        title: '大野雄二、You & Explosion Band - 魯邦三世 ルパン三世 Part 2 原聲帶 第一輯 紅膠1LP',
+        imageUrl: expect.stringMatching(
+          /^https:\/\/img\.cloudimg\.in\/uploads\/shops\/37376\/products\//,
+        ) as string,
+        priceCents: 145_000,
+        isVinyl: true,
+        isUsed: false,
+        sourceUpdatedAt: null,
+      });
+      expect(batches[0].entries[1]).toMatchObject({ externalId: '2734420', isUsed: true });
+      expect(batches[1].entries.map((entry) => [entry.externalId, entry.url])).toEqual([
+        // Linked with its name after the id: the id alone kept.
+        ['1931483', page(1931483)],
+        ['1921148', page(1921148)],
+        ['1921174', page(1921174)],
+      ]);
+      expect(batches[1].entries[1].title).toBe('<絕版>Tzusing – 東方不敗 黑膠2LP');
+    });
+
+    it('the stock: as the catalog walk read it, with the pre-order category', async () => {
+      const { adapter, fetcher } = candlelight(shop);
+      await catalogOf(adapter);
+      fetcher.asked.length = 0;
+
+      const entries = await stockOf(adapter);
+
+      // The list isn't read again: only the pre-order category.
+      expect(fetcher.asked).toEqual([PRE_ORDERS]);
+      expect(entries).toEqual([
+        {
+          externalId: '2598928',
+          priceCents: 145_000,
+          available: true,
+          stockQty: null,
+          preOrder: true,
+        },
+        {
+          externalId: '2734420',
+          priceCents: 100_000,
+          available: true,
+          stockQty: null,
+          preOrder: false,
+        },
+        {
+          externalId: '2734425',
+          priceCents: 280_000,
+          available: true,
+          stockQty: null,
+          preOrder: false,
+        },
+        // 已售完: no price shown.
+        {
+          externalId: '1931483',
+          priceCents: null,
+          available: false,
+          stockQty: null,
+          preOrder: false,
+        },
+        {
+          externalId: '1921148',
+          priceCents: null,
+          available: false,
+          stockQty: null,
+          preOrder: false,
+        },
+        // On sale: $980, now $700.
+        {
+          externalId: '1921174',
+          priceCents: 70_000,
+          available: true,
+          stockQty: null,
+          preOrder: false,
+        },
+      ]);
+    });
+
+    it('the stock, without a catalog walk before it: the list read for it', async () => {
+      const { adapter, fetcher } = candlelight(shop);
+
+      const entries = await stockOf(adapter);
+
+      expect(fetcher.asked).toEqual([PRE_ORDERS, LIST_1, LIST_2]);
+      expect(entries).toHaveLength(6);
+    });
+
+    it('a catalog walk is handed on once: the next stock reads the list', async () => {
+      const { adapter, fetcher } = candlelight(shop);
+      await catalogOf(adapter);
+      await stockOf(adapter);
+      fetcher.asked.length = 0;
+
+      await stockOf(adapter);
+
+      expect(fetcher.asked).toEqual([PRE_ORDERS, LIST_1, LIST_2]);
+    });
+
+    it('a page with no cards before the last stops the walk, so nothing is deleted', async () => {
+      const { adapter } = candlelight({ ...shop, [LIST_2]: '<html></html>' });
+
+      await expect(catalogOf(adapter)).rejects.toThrow(
+        new ShopPageUnreadable('a list page lists nothing'),
+      );
+    });
+
+    it('more pages than any shop of ours has: refused', async () => {
+      const html = fixture('waca-list-1.html').replace('data-page="2"', 'data-page="5000"');
+      const { adapter, fetcher } = candlelight({ [LIST_1]: html });
+
+      await expect(catalogOf(adapter)).rejects.toThrow(
+        new ShopPageUnreadable('more list pages than expected'),
+      );
+      expect(fetcher.asked).toEqual([LIST_1]);
+    });
+
+    it('no home page picks yet', async () => {
+      const { adapter, fetcher } = candlelight({});
+
+      expect(await adapter.syncPopular()).toEqual([]);
+      expect(fetcher.asked).toHaveLength(0);
+    });
   });
 });

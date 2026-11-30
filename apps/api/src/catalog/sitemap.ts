@@ -23,7 +23,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** XML text: its entities decoded, and CDATA unwrapped. */
-const textOf = (raw: string): string =>
+export const textOf = (raw: string): string =>
   raw
     .replace(/^<!\[CDATA\[|\]\]>$/g, '')
     .replace(/&(?:amp|lt|gt|quot|apos|#0?39);/g, (entity) => ENTITIES[entity])

@@ -45,8 +45,9 @@ export class CatalogStockFailed extends Error {
  * writing only the listings whose price, availability or count changed —
  * as the sitemap sync does, so a night with nothing new rewrites nothing.
  * Pre-order isn't on the pages; it's the listing's own title, as search
- * reads it (§12.3). When the walk ends, the shop's CatalogStockRun says so:
- * the time every listing's stock is as of, kept once a shop, not on each.
+ * reads it (§12.3), unless the shop lists its pre-orders apart (Candlelight).
+ * When the walk ends, the shop's CatalogStockRun says so: the time every
+ * listing's stock is as of, kept once a shop, not on each.
  */
 @Injectable()
 export class CatalogStockService {
@@ -141,9 +142,9 @@ export class CatalogStockService {
   }
 }
 
-/** Sold out if it can't be bought; a pre-order if its title says so. */
+/** Sold out if it can't be bought; a pre-order if the shop or the title says so. */
 const availabilityFor = (stock: ParsedStock, title: string, today: string): Availability =>
   availabilityOf({
     available: stock.available,
-    preOrder: readListingTitle(title, today).isPreOrder,
+    preOrder: stock.preOrder ?? readListingTitle(title, today).isPreOrder,
   });

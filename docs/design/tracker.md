@@ -147,8 +147,18 @@ JavaScript string (quotes written `\u0022`), each option in
 above: the 1996 page now counts **14** for its pre-order, not 0; **`stock`
 -1** is an option the shop doesn't count (a pre-order, a display stand);
 and the sitemap lists **8 417 products**, where ~890 list pages of 20 were
-counted — while `/product/all?page=N` no longer carries its cards in the
-page's HTML. The catalog's source is step 11b's to settle.
+counted.
+
+**The list, the same day** (step 11b). `/product/all?page=N` is **462
+pages** of 20 cards, ~35 KB gzipped each, the last page named in its
+pagination's `data-page`. Each card links its product (`/product/detail/<id>`,
+some older ones with a name after the id), and carries its name, cover and
+price — the sale price after the regular when it has one — or, sold out,
+"已售完" and no price. No count and no pre-order mark: the pre-orders are
+listed apart, in the category `/category/159866` (預購商品, 23 pages).
+(Step 11a read a page past the last, empty, and took the cards for gone.)
+The sitemap names nothing, so the list is the catalog's source, and the
+stock's in the same walk.
 
 ## 5. Data model
 
@@ -586,9 +596,12 @@ longer lists are deleted.
 - **Shopify:** the product sitemaps too. `/products.json` would bring
   prices and `product_type`, but Rotten Blues rate-limits it (§4); the
   sitemap's name says CD or 黑膠, which is enough to flag vinyl.
-- **WACA:** first the listing pages (names, prices and ids in each card),
-  later only entries whose sitemap `lastmod` moved — ~890 pages once, then a
-  handful a day.
+- **WACA:** the list of every product, `/product/all` — its cards name
+  each listing, unlike the sitemap — 462 pages a night. The same walk gives
+  price and stock (below): the adapter keeps what the catalog walk read,
+  and the stock step reads only the pre-order category (23 pages), since
+  the cards don't mark one. One walk, not two, to keep the nightly run
+  short; incremental reads by `lastmod` weren't needed.
 
 Sync runs outside the API: at first a command run by hand, locally and
 then against Neon, so the first runs can be watched — how many entries,
@@ -682,6 +695,18 @@ The listed counts are Neon's; Cosmic listed 14 637 locally.
   between the runs.
 - **27 MB on Neon, indexes included** — about 0.9 KB a row. Locally 28 MB,
   after the earlier runs' rewrites.
+
+**Candlelight's first run, 2026-11-30** (step 11b, locally): 9 237 listed,
+8 508 vinyl, 1 712 used — 5 994 in stock, 392 pre-order, 2 851 sold out
+(no price on the card). The list holds more than the sitemap's 8 417
+products. The table is 39 MB locally with the four shops.
+
+- **18.7 min for the 462 list pages** (1 120.6 s), about 2.4 s a page: the
+  second's wait between requests (§6.4) and the shop's own ~1.4 s. The
+  stock step, the 23 pre-order pages and 9 237 writes, took 49.5 s. Walking
+  the list twice would have added another ~19 min.
+- The nightly run grows to about 48 min with the other three shops, inside
+  the workflow's 90.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and
@@ -1843,12 +1868,14 @@ Each step is its own PR.
     same adapter configured twice, and the only shop that fills barcodes,
     which matching ranks first (§7.3).
 11. Candlelight: the WACA adapter (the 1996 page as fixture), paged sync,
-    `lastmod` increments. Three PRs: a product page into an offer, so a
+    `lastmod` increments. Two PRs: a product page into an offer, so a
     Candlelight listing can be attached by its URL, tracked and read again
-    nightly (11a); the first full sync of its catalog (11b); then only what
-    the sitemap's `lastmod` moved, with the shop in `catalog:sync all`
-    (11c). _(11a: `WacaAdapter.fetchOffer`, and the title reader's
-    `歐美版黑膠2LP`; `catalog:sync` leaves the shop out until 11b.)_
+    nightly (11a); the catalog and its stock from the list, in one walk,
+    and the shop in `catalog:sync all` (11b). The list carries every name,
+    so the `lastmod` increments planned as 11c aren't needed (§7.2).
+    _(11a: `WacaAdapter.fetchOffer`, and the title reader's
+    `歐美版黑膠2LP`. 11b: the walk, the pre-order category, links with a
+    name after the id.)_
 12. Scheduled refresh and catalog sync in GitHub Actions; alerts from
     snapshots (price drop, back in stock, one or two left). Two parts:
     **12a**, the catalog sync nightly (`.github/workflows/catalog-sync.yml`,
@@ -1897,8 +1924,9 @@ then drops them all together, with nothing left reading them.
    Hardly: 36 of its 12 992 listings aren't flagged vinyl, and 80 are used.
    Cosmic's and Rotten Blues' are where the flag matters: only 10 559 of
    14 536 and 1 202 of 3 624 are vinyl (§7.2's first runs).
-4. Is a WACA listing card enough for the index, or does it miss names that
-   only the product page has? Measured in step 11.
+4. ~~Is a WACA listing card enough for the index, or does it miss names that
+   only the product page has?~~ Enough: the cards name every listing, 9 237
+   of them against the sitemap's 8 417 products (§7.2, step 11b).
 5. ~~Does Neon's free 0.5 GB fit the index?~~ Yes: 27 MB for 31 152
    entries, indexes included, after the first full sync — about 5 % of the
    allowance, against an estimate of a few MB. Step 11's Candlelight

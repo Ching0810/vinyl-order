@@ -331,6 +331,31 @@ describe('Catalog sync (e2e)', () => {
       expect(run).toMatchObject({ pages: 2, entries: 3 });
     });
 
+    it('a shop that lists its pre-orders apart decides, whatever the title says', async () => {
+      await sync.sync(
+        adapter([
+          [entry('a'), entry('b', { title: 'Test Artist - b LP (12/11發行預訂)' }), entry('c')],
+        ]),
+      );
+
+      await stock.sync(
+        adapter([], {
+          stock: [
+            [
+              shown('a', { preOrder: true }),
+              shown('b', { preOrder: false }),
+              shown('c', { available: false, preOrder: true }),
+            ],
+          ],
+        }),
+      );
+
+      expect(await rowOf('a')).toMatchObject({ availability: 'pre_order' });
+      expect(await rowOf('b')).toMatchObject({ availability: 'in_stock' });
+      // A pre-order that can't be bought is sold out, as everywhere.
+      expect(await rowOf('c')).toMatchObject({ availability: 'sold_out' });
+    });
+
     it('writes only what changed', async () => {
       await sync.sync(adapter([[entry('a'), entry('b')]]));
       await stock.sync(adapter([], { stock: [[shown('a'), shown('b')]] }));

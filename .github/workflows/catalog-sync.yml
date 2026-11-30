@@ -25,9 +25,9 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # ~28 minutes on a laptop (§7.2), and a page a tracked offer after; the
-    # margin is for a slow shop, not a hang — the fetcher times out each
-    # request at 30 s.
+    # ~48 minutes on a laptop (§7.2: Candlelight's list alone is ~19), and a
+    # page a tracked offer after; the margin is for a slow shop, not a hang —
+    # the fetcher times out each request at 30 s.
     timeout-minutes: 90
     # The production database's secret is readable only from this environment.
     environment: production
