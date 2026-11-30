@@ -394,7 +394,7 @@ describe('EasyStore adapter (e2e)', () => {
     const page = (n: number) => `https://www.thtrecords.com/collections/all?page=${n}`;
     const LIST = fixture('easystore-collection.html');
     /** The same page, listing nothing: past the last page. */
-    const EMPTY = LIST.replace(/"products":\[.*\]\}/, '"products":[]}');
+    const EMPTY = LIST.replace(/"products":\[.*\](?=,"sort_by")/, '"products":[]');
 
     const stockOf = async (adapter: EasyStoreAdapter) => {
       const pages: ParsedStock[][] = [];
@@ -409,8 +409,8 @@ describe('EasyStore adapter (e2e)', () => {
         [
           // Sold out: nothing left of its one option.
           {
-            externalId: 'globe-lights-2lp',
-            priceCents: 178_000,
+            externalId: 'what-is-your-name-the-now-now-and-never-2lp',
+            priceCents: 188_000,
             available: false,
             stockQty: 0,
           },
@@ -422,10 +422,10 @@ describe('EasyStore adapter (e2e)', () => {
             stockQty: null,
           },
           {
-            externalId: 'bloodthirsty-butchers-kocorono-2lp-完全盤-2lp重量盤',
-            priceCents: 158_000,
+            externalId: '大野雄二-full-course-lp',
+            priceCents: 128_000,
             available: true,
-            stockQty: 1,
+            stockQty: 2,
           },
         ],
       ]);
@@ -435,14 +435,17 @@ describe('EasyStore adapter (e2e)', () => {
     it('a product listing no options says no count, and doesn’t stop the walk', async () => {
       // As Cosmic lists a T-shirt (2026-11-20).
       const noOptions = LIST.replace(
-        /("handle":"globe-lights-2lp".*?"variants":)\[[^\]]*\]/,
+        /("handle":"what-is-your-name-the-now-now-and-never-2lp".*?"variants":)\[[^\]]*\]/,
         '$1[]',
       );
       const { adapter } = tht({ [page(1)]: noOptions, [page(2)]: EMPTY });
 
       const [[first, ...rest]] = await stockOf(adapter);
 
-      expect(first).toMatchObject({ externalId: 'globe-lights-2lp', stockQty: null });
+      expect(first).toMatchObject({
+        externalId: 'what-is-your-name-the-now-now-and-never-2lp',
+        stockQty: null,
+      });
       expect(rest).toHaveLength(2);
     });
 
