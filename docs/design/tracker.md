@@ -705,8 +705,34 @@ products. The table is 39 MB locally with the four shops.
   second's wait between requests (§6.4) and the shop's own ~1.4 s. The
   stock step, the 23 pre-order pages and 9 237 writes, took 49.5 s. Walking
   the list twice would have added another ~19 min.
-- The nightly run grows to about 48 min with the other three shops, inside
-  the workflow's 90.
+- The nightly run would grow to about 48 min with the other three shops,
+  one after another — so they no longer run one after another (below).
+
+**The shops side by side** (2026-11-30). `catalog:sync all` starts every
+shop at once and waits for all; each shop's own steps — catalog, stock,
+picks — still run in turn, since stock fills what the catalog copied. The
+run takes as long as the slowest shop, Candlelight's ~20 min, not the sum.
+
+- **No shop is asked more often.** Each adapter has its own fetcher, and a
+  fetcher spaces the requests to a host (§6.4): four shops at once is four
+  queues, each at the pace it had alone.
+- **Nothing is written twice.** Every step writes only its own shop's rows
+  — the upserts, the deletions, `CatalogStockRun`, the ranks — and none
+  touches `Artist`.
+- **A failure stays the shop's.** As before, a page or walk that fails
+  stops that shop's step and the next steps go on; now a failure no step
+  expects, a lost database say, no longer stops the other shops either.
+  The run still fails, and GitHub mails it.
+- **Four connections at once**, one a shop, well under Neon's limit.
+- Not GitHub's matrix, a job a shop: each would install and build again,
+  and the run by hand would no longer be the nightly one.
+
+The first run so, locally (2026-11-30): **18 min 50 s**, Candlelight's own
+(1 082.7 s for the list, 47.5 s for stock). Rotten Blues was done at
+5 min, its stock's 239 pages included; THT and Cosmic at 1 and 3 min, but
+their stock steps failed at the first page, as EasyStore had moved the
+list's JSON (fixed apart) — their ~300 pages each would still end well before
+Candlelight's.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and
@@ -1880,7 +1906,8 @@ Each step is its own PR.
     snapshots (price drop, back in stock, one or two left). Two parts:
     **12a**, the catalog sync nightly (`.github/workflows/catalog-sync.yml`,
     03:00 Taipei, `catalog:sync all` against production) — pulled ahead
-    once the list pages brought prices, which go stale without it; **12b**,
+    once the list pages brought prices, which go stale without it, and
+    the shops run side by side since Candlelight joined (§7.2); **12b**,
     every tracked offer's page read again nightly, and the alerts.
     **12b decided 2026-11-27** (§5.10, §10, §12.3): price drops only, any
     amount, told on the site to the members tracking that version. Three

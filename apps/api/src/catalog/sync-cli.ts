@@ -6,6 +6,11 @@
  *   pnpm --filter api catalog:sync tht
  *   pnpm --filter api catalog:sync all
  *
+ * The shops run side by side and the run takes as long as the slowest; each
+ * shop's own steps run in turn. That spares no shop a request: each adapter
+ * has its own fetcher, which spaces the requests to its host, and every step
+ * writes only its own shop's rows.
+ *
  * It reads DATABASE_URL from the environment, then `.env`; one set in the
  * shell wins, which is how it is pointed at Neon. It prints counts, timings
  * and the table's size — never a listing's title.
@@ -30,6 +35,7 @@ import {
   type CatalogSyncReport,
   CatalogSyncService,
 } from './catalog-sync.service';
+import type { SupplierAdapter } from './supplier-adapter';
 
 @Module({
   imports: [PrismaModule],
@@ -69,6 +75,51 @@ const popularSummaryOf = (report: CatalogPopularReport): string =>
 const reasonOf = (reason: unknown): string =>
   reason instanceof Error ? reason.message : String(reason);
 
+interface SyncServices {
+  sync: CatalogSyncService;
+  stock: CatalogStockService;
+  popular: CatalogPopularService;
+}
+
+/**
+ * One shop's catalog, then its stock, then its picks; whether any failed.
+ * In turn, since stock fills what the catalog copied, and Candlelight's
+ * stock reuses its catalog walk.
+ */
+const syncShop = async (
+  adapter: SupplierAdapter,
+  { sync, stock, popular }: SyncServices,
+): Promise<boolean> => {
+  const { supplier } = adapter;
+  let failed = false;
+  try {
+    logger.log(summaryOf(await sync.sync(adapter)));
+  } catch (error) {
+    failed = true;
+    if (!(error instanceof CatalogSyncFailed)) throw error;
+    logger.error(
+      `${summaryOf(error.report)} — stopped: ${reasonOf(error.reason)}; nothing deleted`,
+    );
+  }
+  // Stock fills what's copied, whether or not this run's sitemap walk
+  // finished: the listings it didn't reach are there from the last.
+  try {
+    logger.log(stockSummaryOf(await stock.sync(adapter)));
+  } catch (error) {
+    failed = true;
+    if (!(error instanceof CatalogStockFailed)) throw error;
+    logger.error(`${stockSummaryOf(error.report)} — stopped: ${reasonOf(error.reason)}`);
+  }
+  // Ranks what's copied; a list that can't be read keeps the last ranks.
+  try {
+    logger.log(popularSummaryOf(await popular.sync(adapter)));
+  } catch (error) {
+    failed = true;
+    logger.error(`${supplier} popular: stopped: ${reasonOf(error)}; last ranks kept`);
+  }
+  return failed;
+};
+
 const main = async (): Promise<number> => {
   const arg = process.argv[2];
   const adapters = createSupplierAdapters();
@@ -87,33 +138,17 @@ const main = async (): Promise<number> => {
     const sync = app.get(CatalogSyncService);
     const stock = app.get(CatalogStockService);
     const popular = app.get(CatalogPopularService);
-    for (const supplier of suppliers) {
-      const adapter = adapters[supplier]!;
-      try {
-        logger.log(summaryOf(await sync.sync(adapter)));
-      } catch (error) {
-        failed = true;
-        if (!(error instanceof CatalogSyncFailed)) throw error;
-        logger.error(
-          `${summaryOf(error.report)} — stopped: ${reasonOf(error.reason)}; nothing deleted`,
-        );
+    const results = await Promise.allSettled(
+      suppliers.map((supplier) => syncShop(adapters[supplier]!, { sync, stock, popular })),
+    );
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'fulfilled') {
+        failed ||= result.value;
+        continue;
       }
-      // Stock fills what's copied, whether or not this run's sitemap walk
-      // finished: the listings it didn't reach are there from the last.
-      try {
-        logger.log(stockSummaryOf(await stock.sync(adapter)));
-      } catch (error) {
-        failed = true;
-        if (!(error instanceof CatalogStockFailed)) throw error;
-        logger.error(`${stockSummaryOf(error.report)} — stopped: ${reasonOf(error.reason)}`);
-      }
-      // Ranks what's copied; a list that can't be read keeps the last ranks.
-      try {
-        logger.log(popularSummaryOf(await popular.sync(adapter)));
-      } catch (error) {
-        failed = true;
-        logger.error(`${supplier} popular: stopped: ${reasonOf(error)}; last ranks kept`);
-      }
+      // A failure no step expects, a lost database say: the other shops ran on.
+      failed = true;
+      logger.error(`${suppliers[index]}: stopped: ${reasonOf(result.reason)}`);
     }
     const [{ size }] = await app.get(PrismaService).$queryRaw<{ size: string }[]>`
       SELECT pg_size_pretty(pg_total_relation_size('"CatalogEntry"')) AS size
