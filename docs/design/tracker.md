@@ -136,6 +136,20 @@ The worked example is Candlelight's
 1550 TWD, `PreOrder`, `availabilityStarts` 2026-12-31, stock 0, `productID`
 NU0006794, `gtin` null.
 
+**Re-checked 2026-11-30** (Candlelight; step 11a). robots.txt allows
+`/product/detail/` and forbids `/search/*` and anything `ajax`. A product
+page is ~480 KB and carries what an offer needs in two scripts: the JSON-LD
+Product — `price` a string (`"1550"`), `availability` `InStock`, `PreOrder`
+or `OutOfStock`, `availabilityStarts` on a pre-order — and `var shops =
+JSON.stringify(JSON.parse('…'))`, the theme's data as JSON inside a
+JavaScript string (quotes written `\u0022`), each option in
+`product_standards` with its `stock` and `gtin`. Three things differ from
+above: the 1996 page now counts **14** for its pre-order, not 0; **`stock`
+-1** is an option the shop doesn't count (a pre-order, a display stand);
+and the sitemap lists **8 417 products**, where ~890 list pages of 20 were
+counted — while `/product/all?page=N` no longer carries its cards in the
+page's HTML. The catalog's source is step 11b's to settle.
+
 ## 5. Data model
 
 ```
@@ -1829,7 +1843,12 @@ Each step is its own PR.
     same adapter configured twice, and the only shop that fills barcodes,
     which matching ranks first (§7.3).
 11. Candlelight: the WACA adapter (the 1996 page as fixture), paged sync,
-    `lastmod` increments.
+    `lastmod` increments. Three PRs: a product page into an offer, so a
+    Candlelight listing can be attached by its URL, tracked and read again
+    nightly (11a); the first full sync of its catalog (11b); then only what
+    the sitemap's `lastmod` moved, with the shop in `catalog:sync all`
+    (11c). _(11a: `WacaAdapter.fetchOffer`, and the title reader's
+    `歐美版黑膠2LP`; `catalog:sync` leaves the shop out until 11b.)_
 12. Scheduled refresh and catalog sync in GitHub Actions; alerts from
     snapshots (price drop, back in stock, one or two left). Two parts:
     **12a**, the catalog sync nightly (`.github/workflows/catalog-sync.yml`,

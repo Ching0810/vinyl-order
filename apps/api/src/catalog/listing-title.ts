@@ -10,6 +10,7 @@
  * - THT: `Artist - Title 2LP 藍色彩膠 (2027/2/17發行預訂）`
  * - Cosmic: `Artist - Title【藍色彩膠｜…】（黑膠唱片 LP）`, `…【日盤】（CD）`
  * - Rotten Blues: `【日版CD】Artist《Title》譯名`, `【黑膠】Artist《Title》`
+ * - Candlelight: `Artist - Title 歐美版黑膠2LP`, `Artist - Title｜二手老膠1LP`
  */
 
 export interface ListingTitle {
@@ -60,6 +61,13 @@ const NOT_VINYL = new RegExp(`^\\d*CD$|${OTHER_GOODS.source}`, 'i');
 /** A format word at the end of THT's name: `LP`, `2LP`, `2 LP`, `7"`, `CD`. */
 const TRAILING_FORMAT =
   /\s(\d?\s?LP|\d?\s?CD|EP|MD|DVD|Box(?:\s?Set)?|\d{1,2}(?:吋|"|''|”))(?:\s+(.*))?$/i;
+
+/**
+ * Candlelight's last word: the edition and the format run together after a
+ * space or a bar — `歐美版黑膠2LP`, `紅膠1LP`, `二手老膠1LP`. The words before
+ * the format end in a character past ASCII, so "Deep Sleep" isn't an EP.
+ */
+const GLUED_FORMAT = /(?:\s|\s*\|\s*)((?:[^\s|]*\P{ASCII})?)(\d?(?:LP|CD|EP))$/iu;
 
 /** Edition words in a 【…】 part: colours, pressings, regions. */
 const EDITION = /版|盤|膠|限量|限定|初回|再版|復刻|180\s?g/i;
@@ -144,6 +152,14 @@ export const readListingTitle = (raw: string, today: string): ListingTitle => {
       const after = trailing[2]?.replace(/^\(|\)$/g, '').trim();
       if (after) editions.push(after);
       title = title.slice(0, trailing.index).trim();
+    } else {
+      const glued = GLUED_FORMAT.exec(title);
+      if (glued) {
+        format ??= glued[2].toUpperCase();
+        const edition = glued[1].replace(/黑膠$/, '');
+        if (edition) editions.push(edition);
+        title = title.slice(0, glued.index).trim();
+      }
     }
   }
 

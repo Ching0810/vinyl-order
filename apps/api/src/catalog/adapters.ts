@@ -3,8 +3,9 @@ import type { Supplier } from '@vinyl-order/shared';
 import { COSMIC, EasyStoreAdapter, THT } from './easystore-adapter';
 import { ROTTEN_BLUES, ShopifyAdapter } from './shopify-adapter';
 import type { SupplierAdapter } from './supplier-adapter';
+import { CANDLELIGHT, WacaAdapter } from './waca-adapter';
 
-/** The shops an adapter reads; Candlelight comes with step 11. */
+/** The shops an adapter reads; a shop without one can't be read. */
 export type SupplierAdapters = Partial<Record<Supplier, SupplierAdapter>>;
 
 /** Injection token for the adapters; tests replace them with fakes. */
@@ -19,4 +20,5 @@ export const createSupplierAdapters = (): SupplierAdapters => ({
   tht: new EasyStoreAdapter(THT),
   cosmic: new EasyStoreAdapter(COSMIC),
   rotten_blues: new ShopifyAdapter(ROTTEN_BLUES),
+  candlelight: new WacaAdapter(CANDLELIGHT),
 });
