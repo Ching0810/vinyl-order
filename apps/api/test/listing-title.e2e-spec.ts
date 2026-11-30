@@ -181,6 +181,44 @@ describe('Reading listing titles (e2e)', () => {
     });
   });
 
+  describe('Candlelight: Artist - Title editionFORMAT', () => {
+    it('the edition run into the format, 黑膠 dropped', () => {
+      expect(read('坂本龍一 Ryuichi Sakamoto - 1996 歐美版黑膠2LP')).toMatchObject({
+        artist: '坂本龍一 Ryuichi Sakamoto',
+        title: '1996',
+        format: '2LP',
+        edition: '歐美版',
+        isVinyl: true,
+      });
+    });
+
+    it('after a full-width bar, used', () => {
+      expect(read('John Coltrane - My Favorite Things｜二手老膠1LP')).toMatchObject({
+        title: 'My Favorite Things',
+        format: '1LP',
+        edition: '二手老膠',
+        isUsed: true,
+      });
+    });
+
+    it('a colour, and only the format word when there is no edition', () => {
+      expect(read('One Ok Rock - A Decade Of Greatest Hits 2015 - 2025 彩膠2LP')).toMatchObject({
+        title: 'A Decade Of Greatest Hits 2015 - 2025',
+        format: '2LP',
+        edition: '彩膠',
+      });
+      expect(read('Blur - Think Tank 黑膠2LP')).toMatchObject({
+        title: 'Think Tank',
+        format: '2LP',
+        edition: null,
+      });
+    });
+
+    it('a Latin word ending in EP is not a format', () => {
+      expect(read('Test Artist - Deep Sleep')).toMatchObject({ title: 'Deep Sleep', format: null });
+    });
+  });
+
   describe('flags', () => {
     it('used', () => {
       expect(read('【二手黑膠】Test Artist《Sample Album》').isUsed).toBe(true);

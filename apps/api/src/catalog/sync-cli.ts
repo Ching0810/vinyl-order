@@ -72,7 +72,11 @@ const reasonOf = (reason: unknown): string =>
 const main = async (): Promise<number> => {
   const arg = process.argv[2];
   const adapters = createSupplierAdapters();
-  const known = Object.keys(adapters) as Supplier[];
+  // Candlelight's adapter reads product pages only, until step 11b reads its
+  // catalog: a walk finding nothing would still mark its stock as of tonight.
+  const known = (Object.keys(adapters) as Supplier[]).filter(
+    (supplier) => supplier !== 'candlelight',
+  );
   const suppliers = arg === 'all' ? known : known.filter((supplier) => supplier === arg);
   if (suppliers.length === 0) {
     logger.error(`Usage: catalog:sync <${known.join(' | ')} | all>`);
