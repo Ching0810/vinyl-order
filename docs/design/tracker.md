@@ -123,13 +123,24 @@ its `sort_by` and `+` filters). `/collections/all?page=N`:
 
 | Shop         | A page      | Pages | Gzipped | What it says of each product                                                     |
 | ------------ | ----------- | ----: | ------: | -------------------------------------------------------------------------------- |
-| THT          | 50 products |  ~260 |   49 KB | `const collection` JSON: handle, price, `available`, each option's count         |
+| THT          | 50 products |  ~260 |   49 KB | `collection` JSON: handle, price, `available`, each option's count               |
 | Cosmic       | 50 products |  ~290 |  146 KB | the same, and barcodes                                                           |
 | Rotten Blues | 16 cards    |  ~230 |   71 KB | HTML cards: handle, price ("從 $420 起" for options at two prices), "售罄" badge |
 
 About 780 requests and 70 MB a night, ~5 minutes a shop at one request a
 second. No shop marks pre-order on a list: the title says it, as on a
 product page.
+
+**EasyStore moved the list's JSON on 2026-11-30**, between the nightly
+run, which read both lists that morning (done by ~09:45 Taipei), and a
+local run at 15:00 that couldn't. The theme's
+`const collection = {…}` was gone from both shops' pages at once — the
+platform's change, then, not a shop's — and the same `collection`, field
+for field, is now in `window.__sf_event_context = { … collection: {…} }`,
+the data its event tracking reads. Only the list moved: the product page's
+JSON-LD and `variants` and the home page's picks read as before. The stock
+step found no list at the first page and stopped, as it should (§7.2):
+prices and stock stayed as last read until the reader followed.
 
 The worked example is Candlelight's
 [坂本龍一 Ryuichi Sakamoto – 1996](https://www.candlelightrecords.tw/product/detail/2696454):
@@ -731,8 +742,9 @@ The first run so, locally (2026-11-30): **18 min 50 s**, Candlelight's own
 (1 082.7 s for the list, 47.5 s for stock). Rotten Blues was done at
 5 min, its stock's 239 pages included; THT and Cosmic at 1 and 3 min, but
 their stock steps failed at the first page, as EasyStore had moved the
-list's JSON (fixed apart) — their ~300 pages each would still end well before
-Candlelight's.
+list's JSON (§4). Once read again, the whole run took **18 min 31 s**:
+THT done at 9 min (262 list pages in 463.6 s), Cosmic at 14.5 min (303 in
+736.5 s), both before Candlelight.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and

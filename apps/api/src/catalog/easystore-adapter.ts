@@ -96,8 +96,9 @@ const variants = z
 const LD_SCRIPT = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g;
 
 /**
- * A list page's `const collection = {...}`: the theme's own data for the 50
- * products on the page, stock and price included (§4).
+ * A list page's `collection: {...}` in `window.__sf_event_context`: the
+ * platform's own data for the 50 products on the page, stock and price
+ * included (§4).
  */
 const collection = z.object({
   products: z.array(
@@ -117,7 +118,8 @@ const collection = z.object({
   ),
 });
 
-const COLLECTION_START = 'const collection = ';
+const EVENT_CONTEXT = 'window.__sf_event_context = {';
+const COLLECTION_START = 'collection: ';
 
 export interface EasyStoreAdapterOptions {
   /** Tests pass one with a fake fetch; the default goes to the shop. */
@@ -316,9 +318,10 @@ const stockQtyOf = (
     ? options.reduce((sum, option) => sum + Math.max(option.inventory_quantity ?? 0, 0), 0)
     : null;
 
-/** A list page's products, from its `const collection`, validated. */
+/** A list page's products, from its event context's `collection`, validated. */
 const readCollection = (html: string): z.infer<typeof collection>['products'] => {
-  const start = html.indexOf(COLLECTION_START);
+  const context = html.indexOf(EVENT_CONTEXT);
+  const start = context === -1 ? -1 : html.indexOf(COLLECTION_START, context);
   if (start === -1) throw new ShopPageUnreadable('no product list on the page');
   const parsed = collection.safeParse(
     parseJson(jsonArrayAt(html, start + COLLECTION_START.length)),
