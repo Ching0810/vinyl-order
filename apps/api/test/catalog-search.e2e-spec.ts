@@ -14,6 +14,7 @@ import { App } from 'supertest/types';
 
 import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt.strategy';
+import { UNREADABLE_SHOPS } from '../src/catalog/adapters';
 import { searchTitleOf } from '../src/catalog/listing-title';
 import type { Role } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -31,9 +32,14 @@ describe('Catalog search (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let jwt: JwtService;
+  /** The shops this host can't read; empty unless a test names one. */
+  const unreadable = new Set<Supplier>();
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(UNREADABLE_SHOPS)
+      .useValue(unreadable)
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -41,6 +47,7 @@ describe('Catalog search (e2e)', () => {
   });
 
   beforeEach(async () => {
+    unreadable.clear();
     await prisma.catalogEntry.deleteMany();
     await prisma.catalogStockRun.deleteMany();
     await prisma.albumSplit.deleteMany();
@@ -279,6 +286,20 @@ describe('Catalog search (e2e)', () => {
   });
 
   describe('albums', () => {
+    it('a shop this host can’t read is found, but its listings aren’t trackable', async () => {
+      // As the deployed API is refused by Candlelight's CDN (tracker.md §4).
+      unreadable.add('candlelight');
+      const member = await createUser('customer');
+      await listed('tht', ['Coldplay - Parachutes LP']);
+      await listed('candlelight', ['Coldplay - Parachutes 黑膠1LP']);
+
+      const [album] = await albumsFor(member, { q: 'coldplay parachutes' });
+
+      expect(
+        Object.fromEntries(album.listings.map((listing) => [listing.supplier, listing.trackable])),
+      ).toEqual({ tht: true, candlelight: false });
+    });
+
     /** Each shop's listing's availability; equal scores come in either order. */
     const availabilityByShop = (album: CatalogAlbum) =>
       Object.fromEntries(album.listings.map((listing) => [listing.supplier, listing.availability]));
@@ -300,6 +321,7 @@ describe('Catalog search (e2e)', () => {
       ]);
       expect(albums[0].productId).toBeNull();
       expect(albums[0].listings.every((listing) => !listing.watched)).toBe(true);
+      expect(albums[0].listings.every((listing) => listing.trackable)).toBe(true);
       expect(albums[0].key).toBe(albums[0].listings[0].id);
     });
 

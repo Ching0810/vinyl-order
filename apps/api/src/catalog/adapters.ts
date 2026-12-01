@@ -12,6 +12,14 @@ export type SupplierAdapters = Partial<Record<Supplier, SupplierAdapter>>;
 export const SUPPLIER_ADAPTERS = Symbol('SUPPLIER_ADAPTERS');
 
 /**
+ * The shops whose pages this host can't read (UNREADABLE_SHOPS): their
+ * listings show as not trackable, and none of their pages is asked for —
+ * the answer would only be a refusal (tracker.md §4). Tests replace it.
+ */
+export type UnreadableShops = ReadonlySet<Supplier>;
+export const UNREADABLE_SHOPS = Symbol('UNREADABLE_SHOPS');
+
+/**
  * One adapter per shop, each with its own ShopFetcher. Made once per process:
  * a fetcher queues its requests per host and pauses between them (§6.4), and
  * that holds only if every request to a shop goes through the same one.

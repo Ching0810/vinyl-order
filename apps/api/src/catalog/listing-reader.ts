@@ -3,7 +3,12 @@ import type { Supplier } from '@vinyl-order/shared';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { violatesUniqueIndex } from '../prisma/unique-violation';
-import { SUPPLIER_ADAPTERS, type SupplierAdapters } from './adapters';
+import {
+  SUPPLIER_ADAPTERS,
+  type SupplierAdapters,
+  UNREADABLE_SHOPS,
+  type UnreadableShops,
+} from './adapters';
 import { offerConflict, offerUnprocessable, shopPageUnreadable } from './offer.errors';
 import { offerValuesOf, snapshotOf } from './product-with-offers.mapper';
 import { ShopFetchError } from './shop-fetcher';
@@ -23,6 +28,7 @@ export class ListingReader {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(SUPPLIER_ADAPTERS) private readonly adapters: SupplierAdapters,
+    @Inject(UNREADABLE_SHOPS) private readonly unreadable: UnreadableShops,
   ) {}
 
   /** @throws 422 SHOP_NOT_SUPPORTED */
@@ -62,11 +68,15 @@ export class ListingReader {
   }
 
   /**
-   * The listing's page, read now.
+   * The listing's page, read now — not asked for at all from a shop this
+   * host can't read: it would only answer a refusal (UNREADABLE_SHOPS).
    *
    * @throws 502 SHOP_PAGE_UNREADABLE - with the fetcher's or reader's phrase
    */
   async read(adapter: SupplierAdapter, url: string): Promise<ParsedOffer> {
+    if (this.unreadable.has(adapter.supplier)) {
+      throw shopPageUnreadable('the shop refuses this server');
+    }
     try {
       return await adapter.fetchOffer(url);
     } catch (error) {

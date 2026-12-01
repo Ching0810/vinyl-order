@@ -450,6 +450,7 @@ the repository.
 | `MOCKPAY_WEBHOOK_SECRET`       | Render | new random value                        |
 | `PAYMENT_DEMO`                 | Render | `true` (§6.4)                           |
 | `TRUST_PROXY`                  | Render | `3`, measured (§6.2)                    |
+| `UNREADABLE_SHOPS`             | Render | `candlelight` (tracker.md §4)           |
 | `NEXT_PUBLIC_API_URL`          | Vercel | unset: `/api` is the default (§6.1)     |
 | `API_ORIGIN`                   | Vercel | the Render URL, for Production only     |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Vercel | `1`: pnpm from `packageManager` (§9)    |

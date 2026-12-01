@@ -1,6 +1,13 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Supplier } from '@vinyl-order/shared';
 
-import { createSupplierAdapters, SUPPLIER_ADAPTERS } from './adapters';
+import {
+  createSupplierAdapters,
+  SUPPLIER_ADAPTERS,
+  UNREADABLE_SHOPS,
+  type UnreadableShops,
+} from './adapters';
 import { AlbumSplitsController } from './album-splits.controller';
 import { AlbumSplitsService } from './album-splits.service';
 import { ArtistsController } from './artists.controller';
@@ -45,6 +52,12 @@ import { WatchesService } from './watches.service';
     WatchesService,
     AlbumSplitsService,
     { provide: SUPPLIER_ADAPTERS, useFactory: createSupplierAdapters },
+    {
+      provide: UNREADABLE_SHOPS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): UnreadableShops =>
+        new Set(config.getOrThrow<Supplier[]>('UNREADABLE_SHOPS')),
+    },
   ],
 })
 export class CatalogModule {}

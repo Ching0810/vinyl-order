@@ -59,6 +59,12 @@ export type ListingAvailability = z.infer<typeof listingAvailabilitySchema>;
  */
 export const catalogAlbumListingSchema = catalogSearchHitSchema.extend({
   watched: z.boolean(),
+  /**
+   * Whether this site can track it: false for a shop whose pages the API's
+   * host can't read — Candlelight's, on the deployed site (§4) — whose
+   * listings are found, priced and bought here, but not tracked.
+   */
+  trackable: z.boolean(),
   availability: listingAvailabilitySchema,
   /** Null until read. */
   priceCents: z.number().int().nullable(),

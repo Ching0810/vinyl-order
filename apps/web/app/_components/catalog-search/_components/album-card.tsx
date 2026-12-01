@@ -110,7 +110,8 @@ const correctionOf = (
  * One version at one shop: its cover, shop, whether it can be bought as far
  * as search knows, its own title, "Add to cart" when it's in stock and
  * priced — the demo store sells the shop's listing (tracker.md §8) —
- * "Track" or "Tracking", and the admin's correction.
+ * "Track" or "Tracking", or a note for a shop this site can't read, and the
+ * admin's correction.
  */
 const ListingRow = ({
   listing,
@@ -156,6 +157,12 @@ const ListingRow = ({
           <Button asChild size="xs" variant="subtle" colorPalette="brand" borderRadius="full">
             <NextLink href={`/products/${productId}`}>Tracking</NextLink>
           </Button>
+        ) : !listing.trackable ? (
+          // The shop refuses this site's server, so its page can't be read
+          // to track it (tracker.md §4); it is still found and bought here.
+          <Text fontSize="xs" color="fg.muted" textAlign="end" maxW="28">
+            Can’t be tracked on this site
+          </Text>
         ) : (
           <Button
             size="xs"

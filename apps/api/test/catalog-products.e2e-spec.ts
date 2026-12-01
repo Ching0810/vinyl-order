@@ -28,7 +28,11 @@ import { App } from 'supertest/types';
 
 import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt.strategy';
-import { SUPPLIER_ADAPTERS, type SupplierAdapters } from '../src/catalog/adapters';
+import {
+  SUPPLIER_ADAPTERS,
+  type SupplierAdapters,
+  UNREADABLE_SHOPS,
+} from '../src/catalog/adapters';
 import { OfferRefreshService } from '../src/catalog/offer-refresh.service';
 import { normalizeName, searchTitleOf } from '../src/catalog/listing-title';
 import { ShopFetchError } from '../src/catalog/shop-fetcher';
@@ -54,6 +58,8 @@ describe('Records from the catalog (e2e)', () => {
   /** What each fake shop answers for a URL: an offer, or an error to throw. */
   const pages = new Map<string, ParsedOffer | Error>();
   const fetched: string[] = [];
+  /** The shops this host can't read; empty unless a test names one. */
+  const unreadableShops = new Set<Supplier>();
 
   /** Each fake shop's host, as a pasted link names it. */
   const hostOf = (supplier: Supplier) => `www.${supplier.replace('_', '-')}.test`;
@@ -87,6 +93,8 @@ describe('Records from the catalog (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SUPPLIER_ADAPTERS)
       .useValue(adapters)
+      .overrideProvider(UNREADABLE_SHOPS)
+      .useValue(unreadableShops)
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -97,6 +105,7 @@ describe('Records from the catalog (e2e)', () => {
   beforeEach(async () => {
     pages.clear();
     fetched.length = 0;
+    unreadableShops.clear();
     await prisma.catalogEntry.deleteMany();
     await prisma.albumSplit.deleteMany();
     // Tracked records (offers and snapshots cascade), then artists: an artist
@@ -983,6 +992,43 @@ describe('Records from the catalog (e2e)', () => {
         { catalogEntryId: unreadable.entryId, reason: 'SHOP_PAGE_UNREADABLE' },
       ]);
       expect(recordB.offers.map((offer) => offer.supplier)).toEqual(['cosmic']);
+    });
+
+    describe('a shop this host can’t read', () => {
+      // As the deployed API is refused by Candlelight's CDN (tracker.md §4);
+      // any shop will do, as the rule names none.
+      beforeEach(() => unreadableShops.add('cosmic'));
+
+      it('tracks the rest of the album, its listing skipped unasked', async () => {
+        const member = await createUser('customer');
+        const { thtStandard, cosmic, ids } = await album();
+
+        const result = await tracked(member, {
+          catalogEntryId: thtStandard.entryId,
+          catalogEntryIds: ids,
+        });
+
+        expect(result.skipped).toEqual([
+          { catalogEntryId: cosmic.entryId, reason: 'SHOP_PAGE_UNREADABLE' },
+        ]);
+        expect(fetched).not.toContain(cosmic.url);
+      });
+
+      it('refuses its listing without asking for the page', async () => {
+        const member = await createUser('customer');
+        const { cosmic } = await album();
+
+        expect(
+          (
+            await track(member, {
+              catalogEntryId: cosmic.entryId,
+              catalogEntryIds: [cosmic.entryId],
+            }).expect(502)
+          ).body,
+        ).toMatchObject({ code: 'SHOP_PAGE_UNREADABLE', reason: 'the shop refuses this server' });
+        expect(fetched).toEqual([]);
+        expect(await watchesOf(member)).toEqual([]);
+      });
     });
 
     it('the listing tracked must be read: its page failing tracks nothing', async () => {
