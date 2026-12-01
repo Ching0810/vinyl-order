@@ -4,7 +4,11 @@
  * or nightly (tracker.md §7.2):
  *
  *   pnpm --filter api catalog:sync tht
+ *   pnpm --filter api catalog:sync tht cosmic rotten_blues
  *   pnpm --filter api catalog:sync all
+ *
+ * The nightly workflow names its shops: Candlelight's CDN refuses a GitHub
+ * runner, so it is synced from a laptop instead (§7.2).
  *
  * The shops run side by side and the run takes as long as the slowest; each
  * shop's own steps run in turn. That spares no shop a request: each adapter
@@ -121,12 +125,16 @@ const syncShop = async (
 };
 
 const main = async (): Promise<number> => {
-  const arg = process.argv[2];
+  const args = process.argv.slice(2);
   const adapters = createSupplierAdapters();
   const known = Object.keys(adapters) as Supplier[];
-  const suppliers = arg === 'all' ? known : known.filter((supplier) => supplier === arg);
-  if (suppliers.length === 0) {
-    logger.error(`Usage: catalog:sync <${known.join(' | ')} | all>`);
+  const suppliers =
+    args.length === 1 && args[0] === 'all'
+      ? known
+      : known.filter((supplier) => args.includes(supplier));
+  // Every name a shop, and at least one: a typo is an error, not a shop skipped.
+  if (suppliers.length === 0 || suppliers.length !== new Set(args).size) {
+    logger.error(`Usage: catalog:sync <${known.join(' | ')}>... | all`);
     return 2;
   }
 

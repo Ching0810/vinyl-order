@@ -62,6 +62,21 @@ export const USER_AGENT = 'vinyl-order/1.0 (personal price tracker)';
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
+/**
+ * Who answered a refusal, from its `server` header: `CloudFront` when a
+ * shop's CDN blocked the request before the shop saw it, the shop's own
+ * server otherwise (tracker.md §4, Candlelight). The message lands in
+ * `Offer.lastError` and the public sync log, so only a short printable name.
+ */
+const serverOf = (response: Response): string => {
+  const server = response.headers
+    .get('server')
+    ?.replace(/[^\x20-\x7e]/g, '')
+    .trim()
+    .slice(0, 40);
+  return server ? ` (server: ${server})` : '';
+};
+
 const refused = (message: string) => new ShopFetchError('refused', message);
 const failed = (message: string) => new ShopFetchError('failed', message);
 const transient = (message: string) => new ShopFetchError('failed', message, true);
@@ -212,7 +227,7 @@ export class ShopFetcher {
     }
     if (!response.ok) {
       await response.body?.cancel();
-      const message = `answered ${response.status}`;
+      const message = `answered ${response.status}${serverOf(response)}`;
       throw response.status >= 500 ? transient(message) : failed(message);
     }
 

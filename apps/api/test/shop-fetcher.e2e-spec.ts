@@ -203,6 +203,34 @@ describe('Shop fetcher (e2e)', () => {
       });
     });
 
+    it('names who answered, so a CDN’s block tells from the shop’s own', async () => {
+      // As Candlelight's CloudFront answers a GitHub runner (2026-11-30).
+      const { fetcher } = fetcherWith({
+        [PAGE]: new Response('Request blocked.', {
+          status: 403,
+          headers: { server: 'CloudFront' },
+        }),
+      });
+
+      expect(await errorOf(fetcher.fetchText(PAGE))).toMatchObject({
+        kind: 'failed',
+        message: 'answered 403 (server: CloudFront)',
+      });
+    });
+
+    it('keeps the name short and printable: it is shown and logged', async () => {
+      const { fetcher } = fetcherWith({
+        [PAGE]: new Response('no', {
+          status: 403,
+          headers: { server: `  Apache\t${'x'.repeat(60)}` },
+        }),
+      });
+
+      expect((await errorOf(fetcher.fetchText(PAGE))).message).toBe(
+        `answered 403 (server: Apache${'x'.repeat(34)})`,
+      );
+    });
+
     it('a shop that cannot be reached', async () => {
       const { fetcher } = fetcherWith({});
 
