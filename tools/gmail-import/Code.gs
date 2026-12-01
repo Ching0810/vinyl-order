@@ -149,9 +149,13 @@ function run_(full) {
   var anyNew = found.some(function (item) {
     return item.message.getDate().getTime() > lastRun;
   });
-  if (found.length === 0 || (!full && !anyNew)) return;
+  if (!full && (found.length === 0 || !anyNew)) return;
 
   wake_(url);
+  // The full run checks in even with nothing to send: the site's "last run"
+  // is when the token was last used, so without this a quiet week looks like
+  // a stopped script, and a refused token goes unnoticed until a shop writes.
+  if (full && !checkIn_(url, token)) return;
 
   var counts = {
     created: 0,
@@ -165,9 +169,7 @@ function run_(full) {
   };
   found.forEach(function (item) {
     var outcome = send_(item.message, url, token);
-    if (outcome === 'unauthorized') {
-      throw new Error('The import token was refused. Create a new one and update IMPORT_TOKEN.');
-    }
+    if (outcome === 'unauthorized') throw new Error(TOKEN_REFUSED);
     counts[outcome] += 1;
     if (IMPORTED_OUTCOMES.indexOf(outcome) !== -1) item.thread.addLabel(label_(LABEL_IMPORTED));
     if (outcome === 'failed') item.thread.addLabel(label_(LABEL_FAILED));
@@ -185,6 +187,24 @@ function run_(full) {
       props.setProperty(LAST_FULL_DAY, Utilities.formatDate(startedAt, 'Asia/Taipei', 'yyyy-MM-dd'));
     }
   }
+}
+
+var TOKEN_REFUSED = 'The import token was refused. Create a new one and update IMPORT_TOKEN.';
+
+/**
+ * Tell the site this run happened. True once it has; false if the site
+ * couldn't be reached, so the day's full run is tried again next hour.
+ */
+function checkIn_(importUrl, token) {
+  var status = UrlFetchApp.fetch(importUrl.replace(/\/?$/, '/check-in'), {
+    method: 'post',
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+    muteHttpExceptions: true,
+  }).getResponseCode();
+  if (status === 401) throw new Error(TOKEN_REFUSED);
+  if (status === 204) return true;
+  Logger.log('Check-in answered ' + status + '; trying again next hour.');
+  return false;
 }
 
 /** What the site did with an email, for which it is labelled imported. */

@@ -1296,7 +1296,11 @@ How it runs:
    subjects join it in §9.5). The day's first run sends the whole week; a
    later one sends only if an email came since the last run that reached
    the API, so most stop at the search and never wake the site. A run that
-   sends pings `/health` until the API is awake first. _(It began once a
+   sends pings `/health` until the API is awake first. The day's first run
+   also calls `POST /supplier-orders/import/check-in` even with nothing to
+   send, so the token's `lastUsedAt` means the script ran, not that a shop
+   wrote — a quiet week would otherwise turn the page's "last run" amber.
+   That costs one wake on a quiet day. _(It began once a
    day at 10:00; a notice then took up to a day to show, so it moved to
    hourly, with the day's first run keeping the daily one's full resend.)_
 2. Each email whose first `Authentication-Results` — the one Gmail adds —

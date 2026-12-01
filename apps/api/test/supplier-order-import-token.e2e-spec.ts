@@ -107,6 +107,20 @@ describe('Supplier order import token (e2e)', () => {
     expect((await status(session)).importToken?.lastUsedAt).not.toBeNull();
   });
 
+  // The Apps Script's daily check-in: nothing is imported, but the run shows
+  // as the token's last use.
+  it('records a check-in as a use, and refuses one without a current token', async () => {
+    const { session } = await createUser();
+    const { token } = await created(session);
+    const checkIn = '/supplier-orders/import/check-in';
+
+    await server().post(checkIn).set(auth(token)).expect(204);
+    expect((await status(session)).importToken?.lastUsedAt).not.toBeNull();
+
+    await server().post(checkIn).expect(401);
+    await server().post(checkIn).set(auth(session)).expect(401);
+  });
+
   it('replaces the old token: the old one stops working, the new one starts unused', async () => {
     const { user, session } = await createUser();
     const first = await created(session);
