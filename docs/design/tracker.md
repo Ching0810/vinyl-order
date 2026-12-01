@@ -171,6 +171,20 @@ listed apart, in the category `/category/159866` (預購商品, 23 pages).
 The sitemap names nothing, so the list is the catalog's source, and the
 stock's in the same walk.
 
+**Not from GitHub, the same day.** The first nightly run with Candlelight
+was refused at its first request, `answered 403`, while a laptop had read
+all 462 pages. A probe from a GitHub runner (Azure, central US) asked the
+list with this site's agent and with a browser's, and `robots.txt`: all
+three `403` in under 0.2 s, `server: CloudFront`, `x-cache: Error from
+cloudfront`, CloudFront's "Request blocked" page — refused at the shop's
+CDN, before its own server (`server: Apache` to a laptop) saw it. THT,
+through CloudFront too, answered the same runner. So the block is the shop's
+rule, by the runner's address or its country — the probe can't tell which —
+and not by how it asks. It is not worked around (no proxy, no other
+country's address): Candlelight is read from a laptop, which it answers
+(§7.2). The API on Render is a cloud host abroad too, so attaching a
+Candlelight URL there likely fails the same way (§15).
+
 ## 5. Data model
 
 ```
@@ -745,6 +759,18 @@ their stock steps failed at the first page, as EasyStore had moved the
 list's JSON (§4). Once read again, the whole run took **18 min 31 s**:
 THT done at 9 min (262 list pages in 463.6 s), Cosmic at 14.5 min (303 in
 736.5 s), both before Candlelight.
+
+**Candlelight from a laptop** (2026-11-30). Its CDN refuses GitHub's
+runners (§4), so the nightly workflow names its shops —
+`catalog:sync tht cosmic rotten_blues` — and Candlelight is synced by hand,
+against Neon, from a laptop:
+`DATABASE_URL=<Neon direct URL> pnpm --filter api catalog:sync candlelight`,
+~19 min. Its prices are as fresh as that run; search shows when each shop's
+stock was last read (§7.3), so a stale one says so. A refusal's error names who
+answered, `answered 403 (server: CloudFront)`, so a CDN's block reads apart
+from the shop's own. A scheduled run on the laptop could follow; a
+self-hosted GitHub runner won't, as the repository is public and a pull
+request could run code on it.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and
@@ -1913,7 +1939,8 @@ Each step is its own PR.
     so the `lastmod` increments planned as 11c aren't needed (§7.2).
     _(11a: `WacaAdapter.fetchOffer`, and the title reader's
     `歐美版黑膠2LP`. 11b: the walk, the pre-order category, links with a
-    name after the id.)_
+    name after the id. Then: synced from a laptop, not the nightly run, as
+    its CDN refuses GitHub's runners — §7.2.)_
 12. Scheduled refresh and catalog sync in GitHub Actions; alerts from
     snapshots (price drop, back in stock, one or two left). Two parts:
     **12a**, the catalog sync nightly (`.github/workflows/catalog-sync.yml`,
@@ -1980,6 +2007,11 @@ then drops them all together, with nothing left reading them.
    substring match (§7.3). The e2e suite holds these cases, and CI runs it.
    Neon agrees (2026-11-19, its own copy): `坂本龍一` 150 by trigram and by
    substring, `米津玄師` 23 and 23, `珍妮` 2 and 3. Matching artist aliases (`normalized`, 8c) is still to be seen.
+7. Does the API on Render reach Candlelight? Its CDN refuses a GitHub
+   runner (§4), and Render is a cloud host abroad too. To be seen by
+   attaching a Candlelight URL on the live site: a refusal reads
+   `answered 403 (server: CloudFront)`. If refused, Candlelight's listings
+   are found by search but not attached or refreshed there.
 
 ## 16. Interview talking points
 

@@ -1,10 +1,13 @@
 # Copies the shops' catalogs into the production database every night: their
 # sitemaps, then their list pages for price and stock (docs/design/tracker.md
-# §7.2, step 12a). The same command as by hand, `catalog:sync all`, so a run
-# here and one on a laptop do the same thing. Then every offer some member
-# tracks is read again from its product page, and a price drop told to whoever
-# tracks it (§10, §5.10, step 12b): `offers:refresh`, in the same run, so one
-# schedule and one run at a time cover both.
+# §7.2, step 12a). The same command as by hand, `catalog:sync`, so a run here
+# and one on a laptop do the same thing — for every shop but Candlelight,
+# whose CDN refuses a GitHub runner whatever it asks (§4): it is synced from a
+# laptop, which it answers. Then every offer some member tracks is read again
+# from its product page, and a price drop told to whoever tracks it (§10,
+# §5.10, step 12b): `offers:refresh`, in the same run, so one schedule and one
+# run at a time cover both. A tracked Candlelight offer is refused there too,
+# and keeps its last price with the refusal as its error.
 name: Catalog sync
 
 on:
@@ -25,9 +28,10 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # ~20 minutes on a laptop, the slowest shop's, as the shops run side by
-    # side (§7.2), and a page a tracked offer after; the margin is for a slow
-    # shop, not a hang — the fetcher times out each request at 30 s.
+    # ~15 minutes on a laptop, Cosmic's, the slowest of the three, as the
+    # shops run side by side (§7.2), and a page a tracked offer after; the
+    # margin is for a slow shop, not a hang — the fetcher times out each
+    # request at 30 s.
     timeout-minutes: 90
     # The production database's secret is readable only from this environment.
     environment: production
@@ -66,7 +70,7 @@ jobs:
           NEON_URL: ${{ secrets.NEON_VINYL_DIRECT }}
         run: |
           export DATABASE_URL="${NEON_URL/sslmode=require/sslmode=verify-full}"
-          pnpm catalog:sync all
+          pnpm catalog:sync tht cosmic rotten_blues
       # Even when the sync failed: the tracked offers are read from their own
       # pages, not from the catalog, so a shop's sitemap failing doesn't stale
       # them. Not when the run was cancelled, or the sync never started — a
