@@ -1,11 +1,17 @@
 'use client';
 
-import { Stack } from '@chakra-ui/react';
-import type { CatalogAlbum, CatalogAlbumListing, TrackListingInput } from '@vinyl-order/shared';
+import { Alert, Stack } from '@chakra-ui/react';
+import type {
+  CatalogAlbum,
+  CatalogAlbumListing,
+  Supplier,
+  TrackListingInput,
+} from '@vinyl-order/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { SUPPLIER_LABEL } from '@/lib/utils/supplier-order';
 import { ambiguousArtistsOf, offerErrorCode } from '@/services/api/catalog/errors';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useToggleAlbumSplit } from '@/services/queries/catalog/useToggleAlbumSplit';
@@ -13,6 +19,28 @@ import { useTrackListing } from '@/services/queries/watches/useTrackListing';
 
 import AlbumCard, { type AlbumCorrections } from './album-card';
 import ArtistDialog, { type ArtistQuestion } from './artist-dialog';
+
+/**
+ * Why some listings have no "Track": their shop refuses this site's server,
+ * so their pages can't be read to track them (tracker.md §15, Q7). Said once
+ * under the results, not on every card.
+ *
+ * @param suppliers - the shops among the results this site can't read
+ */
+const UntrackableNote = ({ suppliers }: { suppliers: Supplier[] }) => (
+  <Alert.Root status="info" borderRadius="card" mt="6">
+    <Alert.Indicator />
+    <Alert.Content>
+      <Alert.Title>
+        {suppliers.map((supplier) => SUPPLIER_LABEL[supplier]).join('、')} can’t be tracked here
+      </Alert.Title>
+      <Alert.Description>
+        The shop doesn’t let this site’s server read its pages, so its listings have no Track. They
+        can still be found and added to the cart.
+      </Alert.Description>
+    </Alert.Content>
+  </Alert.Root>
+);
 
 /** A track the API asked a question about, to send again with the answer. */
 interface Pending extends ArtistQuestion {
@@ -87,6 +115,16 @@ export default function Albums({ albums, stale }: { albums: CatalogAlbum[]; stal
         }
       : null;
 
+  /** The shops among the results this site can't read, each once. */
+  const untrackable = [
+    ...new Set(
+      albums
+        .flatMap((album) => album.listings)
+        .filter((listing) => listing.trackable === false)
+        .map((listing) => listing.supplier),
+    ),
+  ];
+
   const confirmSplit = () => {
     if (!splitting) return;
     correction.mutate(
@@ -118,6 +156,7 @@ export default function Albums({ albums, stale }: { albums: CatalogAlbum[]; stal
           />
         ))}
       </Stack>
+      {untrackable.length > 0 ? <UntrackableNote suppliers={untrackable} /> : null}
       <ArtistDialog
         question={asking}
         onClose={() => setAsking(null)}
