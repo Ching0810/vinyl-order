@@ -5,12 +5,12 @@ import { Suspense } from 'react';
 
 import CatalogSearch from '@/components/catalog-search';
 import PageShell from '@/components/layout/page-shell';
-import { toCatalogSearchState } from '@/lib/utils/catalog-search';
+import { toCatalogPage, toCatalogSearchState } from '@/lib/utils/catalog-search';
 
 /** Reads the search from the URL, then hands it down. */
 const SearchFromUrl = () => {
-  const params = useSearchParams();
-  return <CatalogSearch search={toCatalogSearchState(new URLSearchParams(params.toString()))} />;
+  const params = new URLSearchParams(useSearchParams().toString());
+  return <CatalogSearch search={toCatalogSearchState(params)} page={toCatalogPage(params)} />;
 };
 
 /**

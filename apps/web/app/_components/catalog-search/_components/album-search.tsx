@@ -28,9 +28,20 @@ import Popular from './popular';
  * Anyone sees what's popular; searching is for members, so someone not
  * signed in who searches is asked to sign in.
  *
+ * The albums found come ten a page, the page in the URL too, so going back
+ * from a record lands on the page it was opened from. A new search or filter
+ * starts at the first page.
+ *
  * @param search - the search the URL describes
+ * @param page - the page of results the URL names
  */
-export default function AlbumSearch({ search }: { search: CatalogSearchState }) {
+export default function AlbumSearch({
+  search,
+  page,
+}: {
+  search: CatalogSearchState;
+  page: number;
+}) {
   const router = useRouter();
   const { data: user, isPending: userPending } = useMe();
   const [words, setWords] = useState(search.q);
@@ -84,7 +95,14 @@ export default function AlbumSearch({ search }: { search: CatalogSearchState }) 
     if (albums.length === 0) {
       return <Text color="fg.muted">Nothing at the shops matches that.</Text>;
     }
-    return <Albums albums={albums} stale={isFetching} />;
+    return (
+      <Albums
+        albums={albums}
+        page={page}
+        onPageChange={(next) => router.replace(catalogSearchHref(search, next), { scroll: false })}
+        stale={isFetching}
+      />
+    );
   };
 
   return (

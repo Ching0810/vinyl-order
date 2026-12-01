@@ -1,11 +1,15 @@
-import { Badge, Button, HStack, Link, Stack, Text } from '@chakra-ui/react';
+'use client';
+
+import { Accordion, Badge, Button, HStack, Link, Stack, Text } from '@chakra-ui/react';
 import { type CatalogAlbum, type CatalogAlbumListing, isBuyable } from '@vinyl-order/shared';
 import NextLink from 'next/link';
+import { useState } from 'react';
 
 import AddToCart from '@/components/cart/add-to-cart';
 import SupplierBadge from '@/components/supplier-order/supplier-badge';
 import Cover from '@/components/ui/cover';
-import { AVAILABILITY_BADGE } from '@/lib/utils/catalog-search';
+import { ChevronDownIcon } from '@/components/ui/icons';
+import { AVAILABILITY_BADGE, featuredListingOf } from '@/lib/utils/catalog-search';
 import { formatPrice } from '@/lib/utils/currency';
 import { formatTimeAgo } from '@/lib/utils/date';
 
@@ -21,12 +25,18 @@ export interface AlbumCorrections {
 }
 
 /**
- * One album: artist and title, then each listing of it — a version at a
- * shop, with its own cover and the shop's own title, a link there, "Add to
- * cart" when it's in stock, and its own "Track". Two pressings at a shop are
- * two rows: different records, different covers and prices, tracked one at
- * a time. For the admin, each listing of an album of two or more also has
- * "Not this album", and a listing split before has "Put back".
+ * One album: artist and title, then one listing of it in view — the
+ * cheapest in stock, else the cheapest pre-order, else the best match
+ * (featuredListingOf) — and its other listings folded under "Show N more".
+ * Each listing is a version at a shop, with its own cover and the shop's own
+ * title, a link there, "Add to cart" when it's in stock, and its own
+ * "Track". Two pressings at a shop are two rows: different records,
+ * different covers and prices, tracked one at a time. For the admin, each
+ * listing of an album of two or more also has "Not this album", and a
+ * listing split before has "Put back".
+ *
+ * Each album folds on its own, and starts folded: a new page or search
+ * mounts new cards.
  *
  * @param album - the album
  * @param trackingId - the listing whose track is running, if any
@@ -50,6 +60,23 @@ export default function AlbumCard({
   onTrack: (listing: CatalogAlbumListing) => void;
   corrections: AlbumCorrections | null;
 }) {
+  const [open, setOpen] = useState<string[]>([]);
+  const featured = featuredListingOf(album.listings);
+  const others = album.listings.filter((listing) => listing.id !== featured.id);
+
+  const rowOf = (listing: CatalogAlbumListing) => (
+    <ListingRow
+      key={listing.id}
+      listing={listing}
+      productId={album.productId}
+      tracking={trackingId === listing.id}
+      disabled={disabled}
+      failure={failure?.listingId === listing.id ? failure.message : null}
+      onTrack={() => onTrack(listing)}
+      correction={correctionOf(listing, album, corrections)}
+    />
+  );
+
   return (
     <Stack as="li" gap="3" py="4" borderBottomWidth="1px" borderColor="border.muted">
       <Stack gap="0">
@@ -63,19 +90,41 @@ export default function AlbumCard({
         </Text>
       </Stack>
       <Stack as="ul" gap="3">
-        {album.listings.map((listing) => (
-          <ListingRow
-            key={listing.id}
-            listing={listing}
-            productId={album.productId}
-            tracking={trackingId === listing.id}
-            disabled={disabled}
-            failure={failure?.listingId === listing.id ? failure.message : null}
-            onTrack={() => onTrack(listing)}
-            correction={correctionOf(listing, album, corrections)}
-          />
-        ))}
+        {rowOf(featured)}
       </Stack>
+      {others.length > 0 ? (
+        <Accordion.Root
+          collapsible
+          lazyMount
+          variant="plain"
+          value={open}
+          onValueChange={(details) => setOpen(details.value)}
+        >
+          <Accordion.Item value="others">
+            <Accordion.ItemContent>
+              <Accordion.ItemBody pt="0" pb="3">
+                <Stack as="ul" gap="3">
+                  {others.map(rowOf)}
+                </Stack>
+              </Accordion.ItemBody>
+            </Accordion.ItemContent>
+            <Accordion.ItemTrigger
+              w="auto"
+              py="1"
+              gap="1"
+              fontSize="sm"
+              color="fg.muted"
+              cursor="pointer"
+              _hover={{ color: 'fg' }}
+            >
+              {open.length > 0 ? 'Show fewer' : `Show ${others.length} more`}
+              <Accordion.ItemIndicator>
+                <ChevronDownIcon />
+              </Accordion.ItemIndicator>
+            </Accordion.ItemTrigger>
+          </Accordion.Item>
+        </Accordion.Root>
+      ) : null}
     </Stack>
   );
 }

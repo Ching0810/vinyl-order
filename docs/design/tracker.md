@@ -1773,6 +1773,13 @@ The carousel, the hot list and the admin hero page go (step 1).
   and someone not signed in who searches is asked to sign in. The old hero
   and its search box, which searched the records already made — what
   members track — are gone. `/search` redirects here, keeping the search.
+  **Ten albums a page, each folded** (2026-12-01): the search's 30 albums,
+  paged in the browser — turning a page asks the API nothing — with the
+  page in the URL (`?page=2`), so going back from a record lands where it
+  was opened; a new search or filter starts at the first. Each album shows
+  one listing and folds the rest under "Show N more": the cheapest in
+  stock, else the cheapest pre-order, else the best match. The shop picker
+  lists Candlelight too, since its catalog came with step 11b.
 - **Tracking (`/tracking`, in the menu):** each version I track a tile
   with its own price, availability and shop, and "NT$1,350 at CM唱片" when
   the album is cheaper elsewhere; nothing tracked yet says so and leads to
