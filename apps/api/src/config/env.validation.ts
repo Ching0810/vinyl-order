@@ -1,3 +1,4 @@
+import { supplierSchema } from '@vinyl-order/shared';
 import { z } from 'zod';
 
 /**
@@ -73,6 +74,22 @@ const envSchema = z.object({
   // here because only a mounted MockPay needs it — MockPay itself refuses to
   // start without it.
   MOCKPAY_DATABASE_URL: z.url().optional(),
+
+  // Shops whose pages this host can't read (comma-separated suppliers):
+  // their listings can't be tracked here, and no page of theirs is asked
+  // for. Candlelight's CDN answers a cloud host abroad with a challenge, not
+  // its page (tracker.md §4), so Render sets `candlelight`; a laptop, which
+  // it answers, sets nothing. A name that isn't a shop stops the boot.
+  UNREADABLE_SHOPS: z
+    .string()
+    .default('')
+    .transform((list) =>
+      list
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(supplierSchema)),
 });
 
 export type Env = z.infer<typeof envSchema>;

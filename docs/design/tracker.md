@@ -182,8 +182,8 @@ through CloudFront too, answered the same runner. So the block is the shop's
 rule, by the runner's address or its country — the probe can't tell which —
 and not by how it asks. It is not worked around (no proxy, no other
 country's address): Candlelight is read from a laptop, which it answers
-(§7.2). The API on Render is a cloud host abroad too, so attaching a
-Candlelight URL there likely fails the same way (§15).
+(§7.2). The API on Render, a cloud host abroad too, is met with WAF's
+challenge instead, a 202 — no product either (§15, Q7).
 
 ## 5. Data model
 
@@ -2007,11 +2007,17 @@ then drops them all together, with nothing left reading them.
    substring match (§7.3). The e2e suite holds these cases, and CI runs it.
    Neon agrees (2026-11-19, its own copy): `坂本龍一` 150 by trigram and by
    substring, `米津玄師` 23 and 23, `珍妮` 2 and 3. Matching artist aliases (`normalized`, 8c) is still to be seen.
-7. Does the API on Render reach Candlelight? Its CDN refuses a GitHub
-   runner (§4), and Render is a cloud host abroad too. To be seen by
-   attaching a Candlelight URL on the live site: a refusal reads
-   `answered 403 (server: CloudFront)`. If refused, Candlelight's listings
-   are found by search but not attached or refreshed there.
+7. ~~Does the API on Render reach Candlelight?~~ No (2026-12-01). Tracking
+   a Candlelight listing on the live site was answered
+   `answered 202 (server: CloudFront)`: not the 403 a GitHub runner gets,
+   but AWS WAF's challenge, a page that asks a browser to run a script
+   before it lets one through. It isn't run (§4). So the deployed API
+   names the shops it can't read, `UNREADABLE_SHOPS=candlelight`
+   (deploy.md §7): search marks their listings not trackable, the card
+   says "Can't be tracked on this site" where "Track" was, and no page of
+   theirs is asked for — tracking an album skips such a listing as it
+   skips one that failed. They are still found, priced and bought, from
+   the catalog a laptop syncs (§7.2).
 
 ## 16. Interview talking points
 

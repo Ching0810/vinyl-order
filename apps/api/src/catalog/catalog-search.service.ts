@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   CatalogAlbum,
   CatalogAlbumListing,
@@ -9,6 +9,7 @@ import type {
 import { Prisma } from '../generated/prisma/client';
 import type { Availability } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { UNREADABLE_SHOPS, type UnreadableShops } from './adapters';
 import { groupIntoAlbums, type Listing } from './album-grouping';
 import { splitsAmong } from './album-splits';
 import { CATALOG_CURRENCY } from './catalog-currency';
@@ -47,7 +48,10 @@ const ALBUMS = 30;
  */
 @Injectable()
 export class CatalogSearchService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(UNREADABLE_SHOPS) private readonly unreadable: UnreadableShops,
+  ) {}
 
   /**
    * @param query - the words and filters
@@ -98,6 +102,7 @@ export class CatalogSearchService {
         return {
           ...toHit(listing),
           watched: (offer?.watches.length ?? 0) > 0,
+          trackable: !this.unreadable.has(listing.supplier),
           ...stockOf(listing, offer, walkedAt.get(listing.supplier), today),
           split: isSplit(listing),
         };
