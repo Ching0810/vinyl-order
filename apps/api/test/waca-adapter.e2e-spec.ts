@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { Logger } from '@nestjs/common';
+
 import { ShopFetchError } from '../src/catalog/shop-fetcher';
 import type { CatalogBatch, ParsedStock } from '../src/catalog/supplier-adapter';
 import { ShopPageUnreadable } from '../src/catalog/supplier-adapter';
@@ -168,6 +170,13 @@ describe('WACA adapter (e2e)', () => {
     });
 
     describe('a page it cannot read is refused, not read with gaps', () => {
+      // Each logs what came instead; kept out of the test run's output.
+      let warn: jest.SpyInstance;
+      beforeEach(() => {
+        warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      });
+      afterEach(() => warn.mockRestore());
+
       it.each([
         [
           'no JSON-LD',
@@ -198,6 +207,18 @@ describe('WACA adapter (e2e)', () => {
         const { adapter } = candlelight({ [USED]: change(fixture('waca-used-in-stock.html')) });
 
         await expect(adapter.fetchOffer(USED)).rejects.toThrow(new ShopPageUnreadable(message));
+      });
+
+      it('logs which page came instead of the product, for the server’s log alone', async () => {
+        const other = '<html><head><title>Just a moment &amp; more</title></head></html>';
+        const { adapter } = candlelight({ [USED]: other });
+
+        await expect(adapter.fetchOffer(USED)).rejects.toThrow(
+          new ShopPageUnreadable('no product data on the page'),
+        );
+        expect(warn).toHaveBeenCalledWith(
+          `${USED}: no product data — ${other.length} chars, title "Just a moment & more"`,
+        );
       });
     });
   });

@@ -225,7 +225,9 @@ export class ShopFetcher {
       if (!location) throw failed('a redirect with no target');
       return { location };
     }
-    if (!response.ok) {
+    // 200 alone is the page: a CDN's challenge can come as a 202 with a page
+    // of its own, which read as the shop's would only be "no product data".
+    if (response.status !== 200) {
       await response.body?.cancel();
       const message = `answered ${response.status}${serverOf(response)}`;
       throw response.status >= 500 ? transient(message) : failed(message);
