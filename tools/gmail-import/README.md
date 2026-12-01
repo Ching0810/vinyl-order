@@ -63,7 +63,9 @@ runs `importOrders` once.
   21:00 hour. An email that comes during the day reaches the site within the
   hour; one that comes at night, the next morning.
 - **The day's first run sends the whole week**, as a daily run would: that is
-  what sends again a notice whose order wasn't recorded yet.
+  what sends again a notice whose order wasn't recorded yet. It also checks in
+  with the site even when there's nothing to send, so the site knows the
+  script is running — on a quiet day that wakes the site once.
 - **The other runs send only when an email has come since the last run.**
   Most find nothing new and stop at the search, without waking the site — on
   its free plan it sleeps, and its database is billed by the hours it is
@@ -76,8 +78,9 @@ runs `importOrders` once.
 
 ## Afterwards
 
-- **Is it running?** The Email import page shows "Last import …". The
-  project's **Executions** page shows each run and its counts.
+- **Is it running?** The supplier orders page shows "last run …", updated at
+  least once a day by the day's first run; amber after two days means it
+  stopped. The project's **Executions** page shows each run and its counts.
 - **`vinyl-import-failed`**: the site couldn't read that email (a template it
   doesn't know, or lines that don't add up to the subtotal). Record that order
   by hand; if it keeps happening for a shop, the parser needs that email as a

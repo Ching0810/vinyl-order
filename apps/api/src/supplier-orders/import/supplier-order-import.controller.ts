@@ -88,4 +88,19 @@ export class SupplierOrderImportController {
     response.status(outcome.result === 'created' ? HttpStatus.CREATED : HttpStatus.OK);
     return outcome;
   }
+
+  /**
+   * POST /supplier-orders/import/check-in — 204; 401 without a current
+   * import token. The Apps Script's first run each day calls it even with no
+   * email to send, so the token's `lastUsedAt` — the page's "last run" — says
+   * whether the script is running, not only when a shop last wrote. The
+   * guard records the use; there is nothing else to do.
+   */
+  @Post('import/check-in')
+  @UseGuards(SupplierOrderImportTokenGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  checkIn(): void {
+    return;
+  }
 }
