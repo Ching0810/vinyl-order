@@ -3,7 +3,7 @@
 import { Button, Spinner, Text } from '@chakra-ui/react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import EmptyState from '@/components/ui/empty-state';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -45,14 +45,26 @@ export default function AlbumSearch({
   const router = useRouter();
   const { data: user, isPending: userPending } = useMe();
   const [words, setWords] = useState(search.q);
+  const [urlWords, setUrlWords] = useState(search.q);
+  // The URL's words changed from outside — the logo's link home, the back
+  // button — and the box follows them. A change the box made itself already
+  // matches, and leaves what's typed alone.
+  if (search.q !== urlWords) {
+    setUrlWords(search.q);
+    if (search.q !== words.trim()) setWords(search.q);
+  }
   const settled = useDebouncedValue(words.trim(), 400);
+  const lastSettled = useRef(settled);
 
   const go = (next: CatalogSearchState) =>
     router.replace(catalogSearchHref(next), { scroll: false });
 
-  // The words settling moves the URL; a filter moves it itself, and leaves
-  // the words as they are, so this then finds nothing to do.
+  // Typing moves the URL once the words settle — only then: comparing the
+  // box with the URL whenever either changed would put back the words a
+  // link home had just cleared. A filter moves the URL itself.
   useEffect(() => {
+    if (settled === lastSettled.current) return;
+    lastSettled.current = settled;
     if (settled !== search.q) {
       router.replace(catalogSearchHref({ ...search, q: settled }), { scroll: false });
     }
