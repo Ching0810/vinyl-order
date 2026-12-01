@@ -203,6 +203,22 @@ describe('Shop fetcher (e2e)', () => {
       });
     });
 
+    it.each([
+      [202, 'a challenge page'],
+      [204, null],
+    ])('an answer of %i: only a 200 is the page', async (status, body) => {
+      // A CDN's challenge answers 202 with a page of its own; read as the
+      // shop's, it would be "no product data on the page".
+      const { fetcher } = fetcherWith({
+        [PAGE]: new Response(body, { status, headers: { server: 'CloudFront' } }),
+      });
+
+      expect(await errorOf(fetcher.fetchText(PAGE))).toMatchObject({
+        kind: 'failed',
+        message: `answered ${status} (server: CloudFront)`,
+      });
+    });
+
     it('names who answered, so a CDN’s block tells from the shop’s own', async () => {
       // As Candlelight's CloudFront answers a GitHub runner (2026-11-30).
       const { fetcher } = fetcherWith({

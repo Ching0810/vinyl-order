@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Supplier } from '@vinyl-order/shared';
 import { z } from 'zod';
 
@@ -88,6 +89,8 @@ const shops = z.object({
 });
 
 const LD_SCRIPT = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g;
+
+const logger = new Logger('WacaAdapter');
 
 /**
  * `var shops = JSON.stringify(JSON.parse('…'))`: the theme's data for the
@@ -184,7 +187,16 @@ export class WacaAdapter implements SupplierAdapter {
     const pageUrl = new URL(`/product/detail/${handle}`, this.shop.origin).href;
     const html = await this.fetcher.fetchText(pageUrl);
 
-    const ld = readProductLd(html);
+    let ld: z.infer<typeof productLd>;
+    try {
+      ld = readProductLd(html);
+    } catch (error) {
+      // A 200 without the product: which page came instead goes to the
+      // server's own log — a laptop gets the product where the API's host
+      // abroad didn't (tracker.md §15).
+      logger.warn(`${pageUrl}: no product data — ${html.length} chars, ${titleOf(html)}`);
+      throw error;
+    }
     const options = readOptions(html);
     const read = readListingTitle(ld.name, this.today());
     const { availability, availabilityStarts } = ld.offers;
@@ -332,6 +344,12 @@ const stockOf = (card: Card): ParsedStock => ({
   // Cards give no count; the product page does (fetchOffer).
   stockQty: null,
 });
+
+/** A page's `<title>`, short, for the log. */
+const titleOf = (html: string): string => {
+  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+  return title === undefined ? 'no title' : `title "${textOf(title).slice(0, 80)}"`;
+};
 
 /** The page's JSON-LD Product, validated. */
 const readProductLd = (html: string): z.infer<typeof productLd> => {
