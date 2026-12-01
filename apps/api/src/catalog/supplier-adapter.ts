@@ -49,15 +49,13 @@ export interface ParsedCatalogEntry {
   sourceUpdatedAt: Date | null;
 }
 
-/** One sitemap file's listings. */
+/**
+ * One sitemap file's or list page's listings. A walk that ends without
+ * throwing has read the whole catalog, so a sync deletes what it didn't list
+ * (§7.2); a walk that can't tell it reached the end must throw instead.
+ */
 export interface CatalogBatch {
   entries: ParsedCatalogEntry[];
-  /**
-   * Read from a file the shop's sitemap index listed. Only a catalog read
-   * wholly from its index is known to be complete, so only then does a sync
-   * delete what it didn't list (§7.2).
-   */
-  listedByIndex: boolean;
 }
 
 /**

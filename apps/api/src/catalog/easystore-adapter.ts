@@ -199,9 +199,9 @@ export class EasyStoreAdapter implements SupplierAdapter {
    *
    * An index built on request can take over a minute, or end in a 504,
    * while the files it lists answer at once (§4). So a failed index falls
-   * back to reading `sitemap_products_1.xml`, `_2`, …
-   * Those batches aren't listed by the index: the sync then adds and
-   * updates, but deletes nothing (§7.2).
+   * back to reading `sitemap_products_1.xml`, `_2`, … to the last — the
+   * whole catalog either way, so either way the sync deletes what it didn't
+   * list (§7.2).
    */
   async *syncCatalog(): AsyncIterable<CatalogBatch> {
     let index: string;
@@ -221,7 +221,7 @@ export class EasyStoreAdapter implements SupplierAdapter {
       // not an empty shop: stop rather than let sync delete the catalog.
       if (products.length === 0) throw new ShopPageUnreadable('a product sitemap lists nothing');
 
-      yield { entries: this.entriesOf(products), listedByIndex: true };
+      yield { entries: this.entriesOf(products) };
     }
   }
 
@@ -229,8 +229,9 @@ export class EasyStoreAdapter implements SupplierAdapter {
    * `sitemap_products_1.xml`, `_2`, … until the last. Each file holds
    * PER_FILE products and the last fewer; a number past the last is
    * answered with the last file again, not a 404. So the walk ends at a file
-   * with fewer, or one the same as the file before, and at MAX_FILES
-   * whatever happens.
+   * with fewer, one the same as the file before, or an empty one: the last
+   * reached, each way. MAX_FILES reached first isn't an end but a shop
+   * grown past it, or answering otherwise: it throws, so nothing is deleted.
    */
   private async *filesInTurn(): AsyncIterable<CatalogBatch> {
     let previous: string | null = null;
@@ -246,9 +247,10 @@ export class EasyStoreAdapter implements SupplierAdapter {
       if (listing === previous) return;
       previous = listing;
 
-      yield { entries: this.entriesOf(products), listedByIndex: false };
+      yield { entries: this.entriesOf(products) };
       if (products.length < PER_FILE) return;
     }
+    throw new ShopPageUnreadable('more product sitemaps than expected');
   }
 
   /**

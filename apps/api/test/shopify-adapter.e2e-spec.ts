@@ -52,17 +52,11 @@ const rottenBlues = (pages: Record<string, string>) => {
   };
 };
 
-/** Each batch's entries, and whether every batch came from the index. */
+/** Each batch's entries. */
 const collect = async (batches: AsyncIterable<CatalogBatch>) => {
   const entries: ParsedCatalogEntry[][] = [];
   for await (const batch of batches) entries.push(batch.entries);
   return entries;
-};
-
-const listedByIndex = async (batches: AsyncIterable<CatalogBatch>) => {
-  const flags: boolean[] = [];
-  for await (const batch of batches) flags.push(batch.listedByIndex);
-  return flags;
 };
 
 describe('Shopify adapter (e2e)', () => {
@@ -195,16 +189,6 @@ describe('Shopify adapter (e2e)', () => {
         priceCents: null,
         sourceUpdatedAt: new Date('2026-11-19T09:16:10+08:00'),
       });
-    });
-
-    it('every batch is listed by the index', async () => {
-      const { adapter } = rottenBlues({
-        [`${ORIGIN}/sitemap.xml`]: fixture('shopify-sitemap-index.xml'),
-        [SITEMAP_1]: fixture('shopify-sitemap.xml'),
-        [SITEMAP_2]: fixture('shopify-sitemap.xml'),
-      });
-
-      expect(await listedByIndex(adapter.syncCatalog())).toEqual([true, true]);
     });
 
     it("an entry's id is its offer's", async () => {

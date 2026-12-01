@@ -23,10 +23,9 @@ export interface CatalogSyncReport {
   /**
    * Why nothing was deleted, if so. `under_half`: the run listed under half
    * of what was copied — more likely the shop's sitemap failing than half
-   * its catalog gone. `no_index`: the shop's sitemap index failed and its
-   * files were read in turn, so the run can't know it saw them all.
+   * its catalog gone.
    */
-  deletionSkipped: 'under_half' | 'no_index' | null;
+  deletionSkipped: 'under_half' | null;
   /** Entries in the table before the run. */
   before: number;
   vinyl: number;
@@ -89,12 +88,10 @@ export class CatalogSyncService {
     };
     // A listing can appear in two files; it is counted, and written, once.
     const seen = new Set<string>();
-    let listedByIndex = true;
 
     try {
       for await (const batch of adapter.syncCatalog()) {
         report.files += 1;
-        listedByIndex &&= batch.listedByIndex;
         const fresh = batch.entries.filter((entry) => {
           if (seen.has(entry.externalId)) return false;
           seen.add(entry.externalId);
@@ -114,9 +111,7 @@ export class CatalogSyncService {
       throw new CatalogSyncFailed(report, reason);
     }
 
-    if (!listedByIndex) {
-      report.deletionSkipped = 'no_index';
-    } else if (report.listed < report.before * KEEP_BELOW) {
+    if (report.listed < report.before * KEEP_BELOW) {
       report.deletionSkipped = 'under_half';
     } else {
       // One array parameter, not one per listing: a catalog runs to tens of

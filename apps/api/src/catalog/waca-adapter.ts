@@ -240,7 +240,7 @@ export class WacaAdapter implements SupplierAdapter {
     const today = this.today();
     for await (const cards of this.walk('/product/all')) {
       walked.push(cards.map(stockOf));
-      yield { entries: cards.map((card) => entryOf(card, today)), listedByIndex: true };
+      yield { entries: cards.map((card) => entryOf(card, today)) };
     }
   }
 
