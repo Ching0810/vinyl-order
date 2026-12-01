@@ -251,7 +251,7 @@ describe('WACA adapter (e2e)', () => {
       const batches = await catalogOf(adapter);
 
       expect(fetcher.asked).toEqual([LIST_1, LIST_2]);
-      expect(batches.map((batch) => batch.listedByIndex)).toEqual([true, true]);
+      expect(batches).toHaveLength(2);
       expect(batches[0].entries[0]).toEqual({
         externalId: '2598928',
         url: page(2598928),

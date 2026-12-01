@@ -70,7 +70,6 @@ describe('Catalog sync (e2e)', () => {
     options: {
       supplier?: Supplier;
       failAfter?: number;
-      listedByIndex?: boolean;
       stock?: ParsedStock[][];
       stockFailAfter?: number;
       /** The shop's popular list's handles, or the error reading it. */
@@ -83,10 +82,7 @@ describe('Catalog sync (e2e)', () => {
     syncCatalog: async function* () {
       for (const [index, batch] of batches.entries()) {
         if (index === options.failAfter) throw new Error('answered 503');
-        yield await Promise.resolve({
-          entries: batch,
-          listedByIndex: options.listedByIndex ?? true,
-        });
+        yield await Promise.resolve({ entries: batch });
       }
     },
     syncPopular: () =>
@@ -244,22 +240,6 @@ describe('Catalog sync (e2e)', () => {
     const report = await sync.sync(adapter([[entry('a'), entry('b')]]));
 
     expect(report).toMatchObject({ deleted: 2, deletionSkipped: null });
-  });
-
-  it('deletes nothing after a run read without the shop’s index, but adds and changes', async () => {
-    await sync.sync(adapter([[entry('a'), entry('b'), entry('c')]]));
-
-    const report = await sync.sync(
-      adapter([[entry('a', { title: 'Renamed - a LP' }), entry('d')]], { listedByIndex: false }),
-    );
-
-    expect(report).toMatchObject({
-      added: 1,
-      changed: 1,
-      deleted: 0,
-      deletionSkipped: 'no_index',
-    });
-    expect(await idsOf()).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('counts and writes a listing listed twice once, in one batch or across two', async () => {

@@ -59,17 +59,11 @@ const tht = (pages: Record<string, string | Error>) => {
   return { adapter: new EasyStoreAdapter(THT, { fetcher, today: () => TODAY }), fetcher };
 };
 
-/** Each batch's entries, and whether every batch came from the index. */
+/** Each batch's entries. */
 const collect = async (batches: AsyncIterable<CatalogBatch>) => {
   const entries: ParsedCatalogEntry[][] = [];
   for await (const batch of batches) entries.push(batch.entries);
   return entries;
-};
-
-const listedByIndex = async (batches: AsyncIterable<CatalogBatch>) => {
-  const flags: boolean[] = [];
-  for await (const batch of batches) flags.push(batch.listedByIndex);
-  return flags;
 };
 
 describe('EasyStore adapter (e2e)', () => {
@@ -301,7 +295,7 @@ describe('EasyStore adapter (e2e)', () => {
       );
     });
 
-    describe('when the index fails: the files in turn, listed by no index', () => {
+    describe('when the index fails: the files in turn, to the last', () => {
       const INDEX = 'https://www.thtrecords.com/sitemap_products.xml';
       const file = (n: number) => `https://www.thtrecords.com/sitemap_products_${n}.xml`;
       const timedOut = new ShopFetchError('failed', 'timed out', true);
@@ -340,18 +334,26 @@ describe('EasyStore adapter (e2e)', () => {
         expect(fetcher.asked).toEqual([INDEX, file(1), file(2)]);
       });
 
-      it('stops at 200 files whatever happens', async () => {
-        const pages: Record<string, string | Error> = { [INDEX]: timedOut };
-        for (let n = 1; n <= 201; n += 1) pages[file(n)] = sitemapOf(n * 1000, 300);
-        const { adapter } = tht(pages);
+      it('ends at an empty file after the first: the last reached', async () => {
+        const { adapter, fetcher } = tht({
+          [INDEX]: timedOut,
+          [file(1)]: sitemapOf(1, 300),
+          [file(2)]: '<urlset></urlset>',
+        });
 
-        expect(await collect(adapter.syncCatalog())).toHaveLength(200);
+        expect((await collect(adapter.syncCatalog())).map((batch) => batch.length)).toEqual([300]);
+        expect(fetcher.asked).toEqual([INDEX, file(1), file(2)]);
       });
 
-      it('says no batch was listed by the index, so nothing is deleted', async () => {
-        const { adapter } = tht({ [INDEX]: timedOut, [file(1)]: sitemapOf(1, 12) });
+      it('throws at 200 files without an end: not known whole, so nothing is deleted', async () => {
+        const pages: Record<string, string | Error> = { [INDEX]: timedOut };
+        for (let n = 1; n <= 201; n += 1) pages[file(n)] = sitemapOf(n * 1000, 300);
+        const { adapter, fetcher } = tht(pages);
 
-        expect(await listedByIndex(adapter.syncCatalog())).toEqual([false]);
+        await expect(collect(adapter.syncCatalog())).rejects.toThrow(
+          new ShopPageUnreadable('more product sitemaps than expected'),
+        );
+        expect(fetcher.asked).toHaveLength(201);
       });
 
       it('an empty first file is unreadable, not an empty shop', async () => {
@@ -367,16 +369,6 @@ describe('EasyStore adapter (e2e)', () => {
 
         await expect(collect(adapter.syncCatalog())).rejects.toMatchObject({ kind: 'refused' });
       });
-    });
-
-    it('a catalog read from its index says so', async () => {
-      const { adapter } = tht({
-        'https://www.thtrecords.com/sitemap_products.xml': index,
-        [SITEMAP_1]: fixture('easystore-sitemap-tht.xml'),
-        [SITEMAP_2]: fixture('easystore-sitemap-tht.xml'),
-      });
-
-      expect(await listedByIndex(adapter.syncCatalog())).toEqual([true, true]);
     });
 
     it('stops at an index that lists no sitemaps', async () => {

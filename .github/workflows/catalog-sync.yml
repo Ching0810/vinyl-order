@@ -11,11 +11,12 @@
 name: Catalog sync
 
 on:
-  # 03:00 in Taipei (UTC+8), when the shops are quietest and nothing else
-  # runs: the email import is 10:00–22:00. GitHub may start a scheduled run
-  # late at busy times; a few minutes don't matter here.
+  # 03:17 in Taipei (UTC+8), when the shops are quietest and nothing else
+  # runs: the email import is 10:00–22:00. Off the hour: GitHub starts
+  # scheduled runs late when it's busy, and the hour is when it's busiest —
+  # at 03:00 the runs began 5 to 9 hours late (2026-11-21 to 11-30).
   schedule:
-    - cron: '0 19 * * *'
+    - cron: '17 19 * * *'
   # Again by hand, after a failure or to see it run.
   workflow_dispatch:
 
@@ -28,9 +29,9 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # ~15 minutes on a laptop, Cosmic's, the slowest of the three, as the
-    # shops run side by side (§7.2), and a page a tracked offer after; the
-    # margin is for a slow shop, not a hang — the fetcher times out each
+    # ~18 minutes here (~15 on a laptop), Cosmic's, the slowest of the three,
+    # as the shops run side by side (§7.2), and a page a tracked offer after;
+    # the margin is for a slow shop, not a hang — the fetcher times out each
     # request at 30 s.
     timeout-minutes: 90
     # The production database's secret is readable only from this environment.

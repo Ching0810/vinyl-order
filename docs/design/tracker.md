@@ -611,11 +611,16 @@ longer lists are deleted.
 - **A listing listed twice** — in one file or two — is written once.
 - **When an EasyStore index fails, its files are read in turn** —
   `sitemap_products_1.xml`, `_2`, … — ending at a file with fewer than 300
-  products, or one the same as the file before (past the last, EasyStore
-  answers the last again), and at 200 files whatever happens. **Such a run
-  adds and changes, but deletes nothing**: without the index it can't know
-  it saw every file, and deleting on a short walk would drop live listings.
-  Taken-down listings wait for a run whose index answers.
+  products, one the same as the file before (past the last, EasyStore
+  answers the last again), or an empty one. Each is the last reached, so
+  **such a run deletes as one read from the index does** (changed
+  2026-12-01). At first it deleted nothing, as if a walk without the index
+  couldn't know it saw every file; but Cosmic's index failed on most nights,
+  so what Cosmic took down stayed in search. A walk that reaches 200 files
+  without an end throws instead, and deletes nothing. A listing taken down
+  mid-walk can shift into a file already read and be missed, then deleted —
+  as it can from the index, which is read file by file too; it comes back
+  the next night, and a large loss is caught by the half rule above.
 
 - **EasyStore:** the product sitemaps, each entry's `<image:title>` the name.
 - **Shopify:** the product sitemaps too. `/products.json` would bring
@@ -631,7 +636,9 @@ longer lists are deleted.
 Sync runs outside the API: at first a command run by hand, locally and
 then against Neon, so the first runs can be watched — how many entries,
 how much space, how long; then a GitHub Actions schedule (§10, step 12):
-nightly at 03:00 Taipei since step 12a, the same command against production.
+nightly at 03:17 Taipei since step 12a — 03:00 until 2026-12-01, which
+GitHub started 5 to 9 hours late, the hour being its busiest — the same
+command against production.
 The repository is public and so are the run's logs: the command prints
 counts and timings, never a title, and the workflow masks the database's
 host as the deploy does. A failed run fails the job, and GitHub mails it.
@@ -771,6 +778,14 @@ answered, `answered 403 (server: CloudFront)`, so a CDN's block reads apart
 from the shop's own. A scheduled run on the laptop could follow; a
 self-hosted GitHub runner won't, as the repository is public and a pull
 request could run code on it.
+
+Its first run against Neon (2026-12-01): 9 250 listed, 8 520 vinyl, 1 712
+used; 6 012 in stock, 387 pre-order, 2 851 sold out. 19 min for the list,
+as on the local run, and 99 s for the stock step — 9 250 writes over the
+network, against 50 s into the local Docker. `CatalogEntry` on Neon went
+from 31 MB to 39 MB, about 8 % of the free 0.5 GB. The three shops'
+nightly sync on GitHub took 18 min (run #13), Cosmic's: its stock pages
+answer a runner in the US slower than a laptop (918 s against 736 s).
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and
@@ -1955,7 +1970,7 @@ Each step is its own PR.
 12. Scheduled refresh and catalog sync in GitHub Actions; alerts from
     snapshots (price drop, back in stock, one or two left). Two parts:
     **12a**, the catalog sync nightly (`.github/workflows/catalog-sync.yml`,
-    03:00 Taipei, `catalog:sync all` against production) — pulled ahead
+    03:17 Taipei, `catalog:sync` against production) — pulled ahead
     once the list pages brought prices, which go stale without it, and
     the shops run side by side since Candlelight joined (§7.2); **12b**,
     every tracked offer's page read again nightly, and the alerts.

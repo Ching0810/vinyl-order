@@ -57,7 +57,6 @@ const summaryOf = (report: CatalogSyncReport): string =>
     report.deletionSkipped === 'under_half'
       ? `— NOT deleted: listed under half of the ${report.before} copied`
       : '',
-    report.deletionSkipped === 'no_index' ? "— NOT deleted: read without the shop's index" : '',
     `in ${(report.ms / 1000).toFixed(1)} s`,
   ]
     .filter(Boolean)

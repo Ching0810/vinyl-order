@@ -230,7 +230,6 @@ export class ShopifyAdapter implements SupplierAdapter {
         entries: catalogEntries(products, this.today(), (loc) =>
           handleFromUrl(loc, this.shop.hosts, PRODUCT_PATH),
         ),
-        listedByIndex: true,
       };
     }
   }
