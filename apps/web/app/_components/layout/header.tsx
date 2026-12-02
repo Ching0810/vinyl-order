@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, Box, Button, Flex, Grid, HStack, Spinner, Text } from '@chakra-ui/react';
+import { DEMO_ACCOUNT } from '@vinyl-order/shared';
 import NextLink from 'next/link';
 
 import MobileMenu from '@/components/layout/mobile-menu';
@@ -141,6 +142,27 @@ export default function Header() {
           />
         </Box>
       </Grid>
+      {user?.email === DEMO_ACCOUNT.email ? <DemoNotice /> : null}
     </Flex>
   );
 }
+
+/**
+ * Under the header while signed in as the shared demo account (tracker.md
+ * §12.4): what a visitor does there, the next one sees.
+ */
+const DemoNotice = () => (
+  <Text
+    px={{ base: '4', md: '8' }}
+    py="1.5"
+    borderTopWidth="1px"
+    borderColor="border.muted"
+    bg="bg.subtle"
+    color="fg.muted"
+    fontSize="xs"
+    textAlign="center"
+  >
+    You’re using the shared demo account: other visitors see what you change, and payments are
+    simulated.
+  </Text>
+);

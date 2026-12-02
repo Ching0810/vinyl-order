@@ -1842,8 +1842,10 @@ to keep these.
 Most of what this site does is behind sign-in: tracking, the cart and
 checkout, supplier orders, notifications. A portfolio visitor who has to
 register first may leave at the home page. So there is one shared
-account, its email and password shown on the login page
-(`DEMO_ACCOUNT`, packages/shared): a customer, never the admin.
+account (`DEMO_ACCOUNT`, packages/shared), signed in to by a "Use demo
+account" button on the login page: a customer, never the admin. The page
+doesn't show its email and password — the button is all a visitor needs —
+but they aren't secret: the web has them to send.
 
 **⚖️ Decision (2026-12-02): one shared account, created once, never reset.**
 `pnpm --filter api demo:seed` creates it and fills its pages from what the
