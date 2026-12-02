@@ -9,7 +9,7 @@ import { UsersService } from '../users/users.service';
 import type { JwtPayload } from './jwt.strategy';
 
 /** bcrypt work factor — higher = slower to hash AND slower to brute-force. */
-const SALT_ROUNDS = 10;
+export const SALT_ROUNDS = 10;
 
 /**
  * A throwaway hash compared against when no user is found, so login spends

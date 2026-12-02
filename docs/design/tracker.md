@@ -1837,6 +1837,49 @@ Weighed and not chosen: **categories from the catalog** — the shops' own
 types, or vinyl and used, as search filters — a new feature, not a reason
 to keep these.
 
+### 12.4 The demo account
+
+Most of what this site does is behind sign-in: tracking, the cart and
+checkout, supplier orders, notifications. A portfolio visitor who has to
+register first may leave at the home page. So there is one shared
+account, its email and password shown on the login page
+(`DEMO_ACCOUNT`, packages/shared): a customer, never the admin.
+
+**⚖️ Decision (2026-12-02): one shared account, created once, never reset.**
+`pnpm --filter api demo:seed` creates it and fills its pages from what the
+database already has:
+
+| What                | Picked from                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4 tracked records   | the records someone tracks, compared at the most shops, each its cheapest tracked listing — the nightly refresh reads them anyway, so this adds no page reads |
+| 2 cart lines        | new vinyl in stock, the shops' featured first: ready to check out and pay with MockPay                                                                        |
+| 3 demo store orders | paid, shipped, and cancelled by the customer, from the tracked records — a pending one is the visitor's to make                                               |
+| 4 supplier orders   | ordered (unpaid, then paid), shipped, delivered; numbered `DEMO-1001`…, linked to the tracked listings                                                        |
+| up to 2 price drops | the tracked listings' last recorded change, where it was a drop — none made up                                                                                |
+
+The orders' lines link no listing, as an order's lines may (§8), so none
+holds stock and no cancel releases any. Their payments' ids start with
+`demo-`. An account already there is left as it is. To start over, delete
+it (its payments and orders first: they are `Restrict`) and seed again.
+
+Weighed and not chosen: **a sandbox per visitor**, made by a "try the
+demo" button and deleted after a day — no visitor sees another's changes,
+but it needs a column, an endpoint with a rate limit and a cap, and a
+cleanup, for a site few visit at once; **a shared account reset nightly**
+— it would follow the catalog sync, which GitHub starts hours late or
+not at all (§7.2), and what it cleans up is untidiness, not harm.
+
+What sharing costs, accepted:
+
+- Visitors see each other's changes: a cart emptied, orders piling up,
+  records tracked or untracked.
+- A note or a supplier order's free text stays for the next visitor. It
+  is shown as text — React escapes it, nothing renders HTML from a user,
+  and links are built from ids — so the risk is what it says, not what it
+  runs.
+- No one can lock the others out: there is no page to change a password
+  or email.
+
 ## 13. Testing
 
 - **Parsers against fixtures.** A saved page per platform under
