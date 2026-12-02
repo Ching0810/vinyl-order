@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit",
     "catalog:sync": "nest build && node dist/catalog/sync-cli.js",
     "offers:refresh": "nest build && node dist/catalog/refresh-cli.js",
+    "demo:seed": "nest build && node dist/demo/seed-cli.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {
