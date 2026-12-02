@@ -2,11 +2,12 @@
 
 import { Box, Button, Field, Heading, Input, Stack, Text } from '@chakra-ui/react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type LoginInput, loginSchema } from '@vinyl-order/shared';
+import { DEMO_ACCOUNT, type LoginInput, loginSchema } from '@vinyl-order/shared';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 
+import DemoAccount from '@/components/auth/demo-account';
 import { HttpError } from '@/lib/core/http';
 import { useLogin } from '@/services/queries/auth/useLogin';
 export default function LoginPage() {
@@ -22,11 +23,12 @@ export default function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  const onSubmit = handleSubmit((values) => {
+  const signIn = (values: LoginInput) =>
     loginMutation.mutate(values, {
       onSuccess: () => router.push('/'),
     });
-  });
+
+  const onSubmit = handleSubmit(signIn);
 
   const errorMessage = (() => {
     if (loginMutation.error instanceof HttpError && loginMutation.error.status === 401) {
@@ -53,6 +55,8 @@ export default function LoginPage() {
       <Heading size={{ base: 'md', md: 'lg' }} letterSpacing="display" mb="6">
         Sign in
       </Heading>
+
+      <DemoAccount pending={loginMutation.isPending} onUse={() => signIn(DEMO_ACCOUNT)} />
 
       <form onSubmit={onSubmit}>
         <Stack gap="4">

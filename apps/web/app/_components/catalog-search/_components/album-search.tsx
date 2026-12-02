@@ -93,7 +93,7 @@ export default function AlbumSearch({
       return (
         <EmptyState
           title="Sign in to search the shops"
-          body="Search every shop by album, and track the versions you want to compare."
+          body="Search every shop by album, and track the versions you want to compare. No account? The sign-in page has a demo account to try it with."
           cta={
             <Button asChild colorPalette="brand" borderRadius="full">
               <NextLink href="/login">Sign in</NextLink>
