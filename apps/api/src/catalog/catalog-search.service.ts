@@ -17,16 +17,20 @@ import { containsPattern, readListingTitle, searchTitleOf } from './listing-titl
 import { taipeiToday } from './supplier-adapter';
 
 /**
- * Listings read to group, best first: enough that a popular artist's albums
- * each gather their shops, few enough to group in a moment.
+ * Listings read to group, best first: enough for `ALBUMS` albums, since
+ * albums come to 0.7–0.9 of the listings found. Reading more costs the query
+ * next to nothing — matching the titles is the cost, not returning them.
  */
-const LISTINGS = 120;
+export const LISTINGS = 500;
 
 /**
- * Albums returned, best first. No paging: albums ranked by score don't page
- * by cursor, and a search too wide for this many is narrowed by another word.
+ * Albums returned, best first: every album of an artist's search, with used
+ * records and other goods too, so asking for them adds albums rather than
+ * pushing some out (tracker.md §7.3). No paging: albums ranked by score
+ * don't page by cursor, and a search too wide for this many — a word like
+ * `jazz` — is narrowed by another word.
  */
-const ALBUMS = 30;
+export const ALBUMS = 150;
 
 /**
  * Searches the shops' copied catalogs (tracker.md §7.3), answering with

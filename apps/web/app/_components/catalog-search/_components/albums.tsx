@@ -51,7 +51,7 @@ const UntrackableNote = ({ albums }: { albums: CatalogAlbum[] }) => {
   );
 };
 
-/** Albums a page: the search answers up to 30, best first, so three pages at most. */
+/** Albums a page: the search answers up to 150, best first, so fifteen pages at most. */
 const ALBUMS_PER_PAGE = 10;
 
 /**

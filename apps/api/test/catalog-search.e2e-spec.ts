@@ -15,6 +15,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt.strategy';
 import { UNREADABLE_SHOPS } from '../src/catalog/adapters';
+import { ALBUMS } from '../src/catalog/catalog-search.service';
 import { searchTitleOf } from '../src/catalog/listing-title';
 import type { Role } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -224,14 +225,14 @@ describe('Catalog search (e2e)', () => {
       expect(await search(admin, { q: 'zz' })).toEqual([]);
     });
 
-    it('returns 30 albums at most', async () => {
+    it(`returns ${ALBUMS} albums at most`, async () => {
       const admin = await createUser('admin');
       await listed(
         'tht',
-        Array.from({ length: 35 }, (_, index) => `Miles Davis - Kind of Blue #${index} LP`),
+        Array.from({ length: ALBUMS + 5 }, (_, index) => `Miles Davis - Kind of Blue #${index} LP`),
       );
 
-      expect(await albumsFor(admin, { q: 'kind of blue' })).toHaveLength(30);
+      expect(await albumsFor(admin, { q: 'kind of blue' })).toHaveLength(ALBUMS);
     });
   });
 
@@ -274,6 +275,30 @@ describe('Catalog search (e2e)', () => {
         'Bill Evans - Waltz for Debby CD',
       ]);
       expect(hits.some((hit) => hit.isUsed)).toBe(false);
+    });
+
+    it('asking for more adds to what was found, pushing none of it out', async () => {
+      // More vinyl albums than the old cap of 30, and other goods titled
+      // closer to the query, so they rank first once asked for.
+      const admin = await createUser('admin');
+      await listed(
+        'tht',
+        Array.from({ length: 40 }, (_, index) => `Miles Davis - Kind of Blue #${index} LP`),
+      );
+      await listed(
+        'cosmic',
+        Array.from({ length: 10 }, (_, index) => ({
+          title: `Kind of Blue ${index} CD`,
+          isVinyl: false,
+        })),
+      );
+
+      const vinyl = titlesOf(await search(admin, { q: 'kind of blue' }));
+      const wider = titlesOf(await search(admin, { q: 'kind of blue', nonVinyl: 'true' }));
+
+      expect(vinyl).toHaveLength(40);
+      expect(wider).toEqual(expect.arrayContaining(vinyl));
+      expect(wider).toHaveLength(50);
     });
 
     it('one shop', async () => {
