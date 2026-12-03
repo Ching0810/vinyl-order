@@ -192,6 +192,18 @@ const ListingRow = ({
           >
             {AVAILABILITY_BADGE[listing.availability].label}
           </Badge>
+          {/* Found only when the search asks for them (controls.tsx), and
+              grouped with the album's new vinyl, so each says what it is. */}
+          {listing.isUsed ? (
+            <Badge colorPalette="orange" variant="subtle" borderRadius="full">
+              Used
+            </Badge>
+          ) : null}
+          {listing.isVinyl ? null : (
+            <Badge colorPalette="purple" variant="subtle" borderRadius="full">
+              CD / other
+            </Badge>
+          )}
         </HStack>
         <Link href={listing.url} target="_blank" rel="noreferrer" fontSize="sm" lineClamp={2}>
           {listing.title} ↗

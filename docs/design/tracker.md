@@ -817,10 +817,10 @@ here needs a search engine at tens of thousands of rows.
 - **The query is normalised as titles are** (`searchTitleOf`), so `ＬＰ`
   finds `lp`. Punctuation and format words stay: trigrams split words on
   punctuation already, and "LP" in a query is the user's to type.
-- **Best first, 30 at most, no paging.** Equal scores go to the title
-  closest to the query as a whole — the plain record before the box set
-  that contains its name. Hits ranked by score don't page by cursor, and a
-  search too wide for 30 is narrowed with another word.
+- **Best first, 150 albums at most, no paging.** Equal scores go to the
+  title closest to the query as a whole — the plain record before the box
+  set that contains its name. Hits ranked by score don't page by cursor, and
+  a search too wide for 150 is narrowed with another word.
 - **Every shop unless one is named** (`supplier`). Across all three, a
   search already shows who carries a record; one shop is for picking the
   primary below.
@@ -837,6 +837,52 @@ merged Kid A with Kid A Mnesia and OK Computer with its OKNOTOK box. A
 title with no artist read stays an album of its own. A shop may list one
 album twice — two pressings — and then the album has both, for the
 searcher to pick one.
+
+**Wide enough that asking for more only adds** (2026-12-03). The first
+caps, 120 listings and 30 albums, held less than one artist's search: The
+Beatles' new vinyl alone came to 70 albums. So ticking "CDs and other
+goods" didn't add albums but pushed some out — the search was redone over
+the wider set and cut at 30 again, the same three pages, the vinyl past
+the cut gone. Measured locally on nine searches, new vinyl and everything:
+
+| Search      | New vinyl                 | Everything |
+| ----------- | ------------------------- | ---------- |
+| miles davis | 178 listings → 133 albums | 195 → 138  |
+| 坂本龍一    | 130 → 94                  | 199 → 129  |
+| bill evans  | 127 → 94                  | 145 → 111  |
+| the beatles | 99 → 70                   | 137 → 90   |
+| jazz        | 492 → 429                 | 566 → 489  |
+
+Now **500 listings and 150 albums**: every artist's search fits, used and
+other goods included, so asking for them adds albums and keeps the rest.
+A word like `jazz` is still cut, and narrowed with another word. Reading
+500 listings costs what 120 did — 4–6 ms for an artist, ~115 ms for `the`,
+whose trigrams match a fifth of the catalog — since matching titles is the
+cost, not returning them.
+
+Paging in the API was weighed, two ways, and not done:
+
+- **A page of listings** (`OFFSET`). Albums are grouped from listings after
+  the query, so a page of albums isn't a page of listings, and an album
+  whose versions rank apart would be split across pages.
+- **Group everything, return one page.** Each request reads every listing
+  that matches, groups them all, and returns page N's ten albums with the
+  number of pages; only those ten get their offers, tracking and splits.
+  Albums aren't split, and nothing is cut. But matching and grouping, the
+  cost, is paid again on every page instead of once a search. Only the
+  offer lookups and the size of the answer shrink, neither of them slow
+  at 150 albums. It gains nothing for an artist's search, which 150
+  already holds, and pages through `the`, which no one does. Turning a
+  page would wait on the API, and a sync or split between pages could move
+  the pages' edges, showing an album twice or skipping one.
+- **When to do the second.** If the 150 albums' answer or offer lookups
+  make search slow, or the catalog grows until an artist's search passes
+  150 albums. The page is already a number in the URL (`?page=2`), so the
+  web would keep its pager and fetch each page.
+
+The listings search finds only when asked carry a badge, **Used** or
+**CD / other**: they join the album their new vinyl is in, and without
+one nothing told them apart.
 
 **Tracking a listing** (`POST /watches`, any member) sends the listing
 picked and every listing of its album: the record holding any of them is
@@ -1792,7 +1838,8 @@ The carousel, the hot list and the admin hero page go (step 1).
   and someone not signed in who searches is asked to sign in. The old hero
   and its search box, which searched the records already made — what
   members track — are gone. `/search` redirects here, keeping the search.
-  **Ten albums a page, each folded** (2026-12-01): the search's 30 albums,
+  **Ten albums a page, each folded** (2026-12-01): the search's albums, up
+  to 150 (§7.3),
   paged in the browser — turning a page asks the API nothing — with the
   page in the URL (`?page=2`), so going back from a record lands where it
   was opened; a new search or filter starts at the first. Each album shows
