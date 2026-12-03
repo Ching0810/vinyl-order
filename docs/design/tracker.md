@@ -775,9 +775,8 @@ against Neon, from a laptop:
 ~19 min. Its prices are as fresh as that run; search shows when each shop's
 stock was last read (§7.3), so a stale one says so. A refusal's error names who
 answered, `answered 403 (server: CloudFront)`, so a CDN's block reads apart
-from the shop's own. A scheduled run on the laptop could follow; a
-self-hosted GitHub runner won't, as the repository is public and a pull
-request could run code on it.
+from the shop's own. A self-hosted GitHub runner won't do, as the
+repository is public and a pull request could run code on it.
 
 Its first run against Neon (2026-12-01): 9 250 listed, 8 520 vinyl, 1 712
 used; 6 012 in stock, 387 pre-order, 2 851 sold out. 19 min for the list,
@@ -786,6 +785,30 @@ network, against 50 s into the local Docker. `CatalogEntry` on Neon went
 from 31 MB to 39 MB, about 8 % of the free 0.5 GB. The three shops'
 nightly sync on GitHub took 18 min (run #13), Cosmic's: its stock pages
 answer a runner in the US slower than a laptop (918 s against 736 s).
+
+**On a schedule, from the laptop** (2026-12-03). launchd runs the same
+command daily at 12:30 (`scripts/candlelight-sync.sh`, loaded by
+`scripts/launchd/install.sh`): an hour when the laptop is usually on. One
+asleep at 12:30 runs it on waking; one switched off skips the day, and the
+stock date search shows says so. It's the shop's own answer to a laptop,
+on a timer: nothing gets around the CDN's block.
+
+- **Its own worktree**, `~/vinyl-order-sync`, detached at origin/main and
+  moved to the latest before each run. `catalog:sync` builds the code it
+  runs from, and the checkout I work in may hold a branch half done, which
+  would then write to production. So the job runs merged code only. It
+  fetches over HTTPS, as the repository is public, since a launchd job
+  has no SSH agent.
+- **The Neon URL in the login Keychain** (`vinyl-order-neon`), read at run
+  time. Not in the repository, the plist or a file, and the log has counts
+  and timings only, as the workflow's.
+- **A failure shows a notification**: no one reads the log otherwise. The
+  outcome is decided on exit, not by `if main`, inside which bash ignores
+  `set -e`. Nor can it trust a failed `.`: macOS's bash 3.2, sourcing a
+  file that isn't there, ends with status 0, so nvm's script is checked
+  first.
+- **No lock**: launchd starts no second run of a job still going, and
+  `launchctl kickstart`, the run by hand, is the same job.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and
