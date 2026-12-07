@@ -11,20 +11,36 @@ import { availabilitySchema } from './offer';
 import { supplierSchema } from './supplier-order';
 
 /**
- * GET /catalog/search's query. Without `supplier`, every shop is searched at
- * once, which shows who carries a record; with it, one shop is.
+ * GET /catalog/search's query: words, an artist, or both. Without
+ * `supplier`, every shop is searched at once, which shows who carries a
+ * record; with it, one shop is.
  *
  * New vinyl unless asked: used records and other goods (CDs, books) are in
  * the copy, flagged, and shown only when the search says so (§7.2).
  */
-export const catalogSearchQuerySchema = z.object({
-  // Under two characters matches almost everything; a two-character name
-  // (`珍妮`) is still a real search.
-  q: z.string().trim().min(2).max(100),
-  supplier: supplierSchema.optional(),
-  used: z.stringbool().default(false),
-  nonVinyl: z.stringbool().default(false),
-});
+export const catalogSearchQuerySchema = z
+  .object({
+    // Under two characters matches almost everything; a two-character name
+    // (`珍妮`) is still a real search. Optional with an artist: their albums.
+    q: z.string().trim().min(2).max(100).optional(),
+    /**
+     * Only the listings whose title's artist is this one, by any of their
+     * names (§7.3); any artist without.
+     */
+    artist: z.string().trim().min(1).max(100).optional(),
+    supplier: supplierSchema.optional(),
+    used: z.stringbool().default(false),
+    nonVinyl: z.stringbool().default(false),
+    /**
+     * Only the listings of this availability, as search shows it; any without.
+     * Not `unknown`: that says nothing is known, not that something is (§7.3).
+     */
+    availability: availabilitySchema.optional(),
+  })
+  .refine((query) => query.q !== undefined || query.artist !== undefined, {
+    message: 'Search needs words, an artist, or both',
+    path: ['q'],
+  });
 export type CatalogSearchQuery = z.infer<typeof catalogSearchQuerySchema>;
 
 /** One listing, as the shop names it: a search hit, or a candidate (§7.3). */

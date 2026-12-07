@@ -17,7 +17,7 @@ import { CatalogSearchQueryDto } from './dto/catalog-search-query.dto';
 export class CatalogSearchController {
   constructor(private readonly catalog: CatalogSearchService) {}
 
-  /** GET /catalog/search?q=&supplier=&used=&nonVinyl= — albums, best first, up to 150. */
+  /** GET /catalog/search?q=&artist=&supplier=&used=&nonVinyl=&availability= — albums, best first, up to 150. */
   @Get('search')
   search(
     @CurrentUser() user: PublicUser,

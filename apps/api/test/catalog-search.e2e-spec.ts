@@ -16,7 +16,7 @@ import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt.strategy';
 import { UNREADABLE_SHOPS } from '../src/catalog/adapters';
 import { ALBUMS } from '../src/catalog/catalog-search.service';
-import { searchTitleOf } from '../src/catalog/listing-title';
+import { normalizeName, searchTitleOf } from '../src/catalog/listing-title';
 import type { Role } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -310,6 +310,99 @@ describe('Catalog search (e2e)', () => {
     });
   });
 
+  /** By the artist a title names, not any title the name is in (tracker.md §7.3). */
+  describe('filtered by artist', () => {
+    beforeEach(async () => {
+      // Records first (offers cascade), then artists: an artist left by
+      // another test would lend these tests its names.
+      await prisma.product.deleteMany();
+      await prisma.artist.deleteMany();
+    });
+
+    /** An artist known by these names, as tracking records them (§5.7). */
+    const artistNamed = (...names: string[]) =>
+      prisma.artist.create({
+        data: {
+          name: names[0],
+          aliases: { create: names.map((name) => ({ name, normalized: normalizeName(name) })) },
+        },
+      });
+
+    it('the titles whose artist is theirs, not those that only name them', async () => {
+      const member = await createUser('customer');
+      await listed('tht', [
+        'Adele - 25 LP',
+        'Adele - 21 LP',
+        'Various Artists - Songs of Adele LP',
+        'Adele Tribute Band - Hello LP',
+        // No artist part to read: not known to be hers.
+        'Adele 30 LP',
+      ]);
+
+      // No artist has the name yet: it counts alone.
+      expect(titlesOf(await search(member, { artist: 'Adele' })).sort()).toEqual([
+        'Adele - 21 LP',
+        'Adele - 25 LP',
+      ]);
+      expect(await search(member, { q: 'adele' })).toHaveLength(5);
+    });
+
+    it('by any of their names, in any width or case', async () => {
+      const member = await createUser('customer');
+      await artistNamed('坂本龍一', 'Ryuichi Sakamoto');
+      await listed('tht', ['坂本龍一 - async LP']);
+      await listed('cosmic', ['Ryuichi Sakamoto - 1996 LP', 'Haruomi Hosono - Hosono House LP']);
+
+      const expected = ['Ryuichi Sakamoto - 1996 LP', '坂本龍一 - async LP'];
+      expect(titlesOf(await search(member, { artist: '坂本龍一' })).sort()).toEqual(expected);
+      expect(
+        titlesOf(await search(member, { artist: 'ＲＹＵＩＣＨＩ ＳＡＫＡＭＯＴＯ' })).sort(),
+      ).toEqual(expected);
+    });
+
+    it('a record by two artists is in both', async () => {
+      const member = await createUser('customer');
+      await listed('tht', [
+        'Bill Evans / Jim Hall - Undercurrent LP',
+        'Bill Evans - Explorations LP',
+      ]);
+
+      expect(titlesOf(await search(member, { artist: 'Jim Hall' }))).toEqual([
+        'Bill Evans / Jim Hall - Undercurrent LP',
+      ]);
+      expect(await search(member, { artist: 'Bill Evans' })).toHaveLength(2);
+    });
+
+    it('an artist part as a title writes it, as the album page sends: any of its names', async () => {
+      const member = await createUser('customer');
+      await listed('tht', ['坂本龍一 - async LP', 'Ryuichi Sakamoto - 1996 LP']);
+
+      expect(await search(member, { artist: '坂本龍一 Ryuichi Sakamoto' })).toHaveLength(2);
+    });
+
+    it('words search among their albums', async () => {
+      const member = await createUser('customer');
+      await listed('tht', [
+        'Adele - 25 LP',
+        'Adele - 21 LP',
+        'Taylor Swift - 1989 (25th Edition) LP',
+      ]);
+
+      expect(titlesOf(await search(member, { artist: 'Adele', q: '25' }))).toEqual([
+        'Adele - 25 LP',
+      ]);
+    });
+
+    it('words, an artist or both: neither is refused', async () => {
+      const member = await createUser('customer');
+
+      await request(app.getHttpServer())
+        .get('/catalog/search')
+        .set({ Authorization: `Bearer ${member}` })
+        .expect(400);
+    });
+  });
+
   describe('albums', () => {
     it('a shop this host can’t read is found, but its listings aren’t trackable', async () => {
       // As the deployed API is refused by Candlelight's CDN (tracker.md §4).
@@ -528,6 +621,88 @@ describe('Catalog search (e2e)', () => {
           priceCents: 158_000,
           stockQty: 0,
           checkedAt: '2026-11-20T08:00:00.000Z',
+        });
+      });
+
+      describe('filtered by availability', () => {
+        it('keeps the listings of the one asked for; an album with none left is dropped', async () => {
+          const member = await createUser('customer');
+          const [parachutesTht] = await listed('tht', ['Coldplay - Parachutes LP']);
+          const [parachutesCosmic] = await listed('cosmic', [
+            'Coldplay - Parachutes（黑膠唱片 LP）',
+          ]);
+          const [xy] = await listed('tht', ['Coldplay - X&Y LP']);
+          await walked(parachutesTht, {
+            priceCents: 158_000,
+            availability: 'in_stock',
+            stockQty: 2,
+          });
+          await walked(parachutesCosmic, {
+            priceCents: 150_000,
+            availability: 'sold_out',
+            stockQty: 0,
+          });
+          await walked(xy, { priceCents: 120_000, availability: 'sold_out', stockQty: 0 });
+
+          const inStock = await albumsFor(member, { q: 'coldplay', availability: 'in_stock' });
+          const soldOut = await albumsFor(member, { q: 'coldplay', availability: 'sold_out' });
+
+          expect(inStock.map((album) => album.listings.map((listing) => listing.id))).toEqual([
+            [parachutesTht.id],
+          ]);
+          expect(
+            soldOut.flatMap((album) => album.listings.map((listing) => listing.id)).sort(),
+          ).toEqual([parachutesCosmic.id, xy.id].sort());
+        });
+
+        it('as search shows it: the newer of offer and list, or the title’s pre-order', async () => {
+          const member = await createUser('customer');
+          const [tht] = await listed('tht', ['Coldplay - Parachutes LP']);
+          await walked(tht, { priceCents: 158_000, availability: 'sold_out', stockQty: 0 });
+          // Read from its product page after the walk: in stock.
+          await offerOn(tht, new Date('2026-11-20T06:00:00Z'));
+          const [preOrder] = await listed('cosmic', [
+            'Coldplay - Ghost Stories 2LP (12/11發行預訂)',
+          ]);
+          await listed('cosmic', ['Coldplay - Viva la Vida LP']);
+
+          const idsOf = async (availability: string) =>
+            (await search(member, { q: 'coldplay', availability })).map((listing) => listing.id);
+
+          expect(await idsOf('in_stock')).toEqual([tht.id]);
+          expect(await idsOf('sold_out')).toEqual([]);
+          expect(await idsOf('pre_order')).toEqual([preOrder.id]);
+        });
+
+        it(`filters before the ${ALBUMS} albums are cut`, async () => {
+          const member = await createUser('customer');
+          await listed(
+            'tht',
+            Array.from(
+              { length: ALBUMS + 5 },
+              (_, index) => `Miles Davis - Kind of Blue #${index} LP`,
+            ),
+          );
+          // Ranked last, its title the furthest from the query as a whole.
+          const [preOrder] = await listed('cosmic', [
+            'Miles Davis - Kind of Blue Legacy Edition Deluxe Box Set 4LP (12/11發行預訂)',
+          ]);
+
+          const ids = async (query: Record<string, string>) =>
+            (await search(member, { q: 'kind of blue', ...query })).map((listing) => listing.id);
+
+          expect(await ids({})).not.toContain(preOrder.id);
+          expect(await ids({ availability: 'pre_order' })).toEqual([preOrder.id]);
+        });
+
+        it('not “unknown”, which says nothing is known', async () => {
+          const member = await createUser('customer');
+
+          await request(app.getHttpServer())
+            .get('/catalog/search')
+            .query({ q: 'coldplay', availability: 'unknown' })
+            .set({ Authorization: `Bearer ${member}` })
+            .expect(400);
         });
       });
 
