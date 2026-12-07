@@ -1,55 +1,19 @@
 'use client';
 
-import { Alert, Stack } from '@chakra-ui/react';
-import type { CatalogAlbum, CatalogAlbumListing, TrackListingInput } from '@vinyl-order/shared';
-import { useRouter } from 'next/navigation';
+import { Stack } from '@chakra-ui/react';
+import type { CatalogAlbum, CatalogAlbumListing } from '@vinyl-order/shared';
 import { useRef, useState } from 'react';
 
+import ArtistDialog from '@/components/catalog-album/artist-dialog';
+import UntrackableNote from '@/components/catalog-album/untrackable-note';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Paginator from '@/components/ui/paginator';
+import { useAlbumTrack } from '@/hooks/useAlbumTrack';
 import type { PageTarget } from '@/hooks/useCursorPages';
-import { SUPPLIER_LABEL } from '@/lib/utils/supplier-order';
-import { ambiguousArtistsOf, offerErrorCode } from '@/services/api/catalog/errors';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useToggleAlbumSplit } from '@/services/queries/catalog/useToggleAlbumSplit';
-import { useTrackListing } from '@/services/queries/watches/useTrackListing';
 
 import AlbumCard, { type AlbumCorrections } from './album-card';
-import ArtistDialog, { type ArtistQuestion } from './artist-dialog';
-
-/**
- * Why some listings have no "Track": their shop refuses this site's server,
- * so their pages can't be read to track them (tracker.md §15, Q7). Said once
- * under the results, not on every card; nothing when the page has none.
- *
- * @param albums - the albums on this page
- */
-const UntrackableNote = ({ albums }: { albums: CatalogAlbum[] }) => {
-  // `=== false`: an API a release behind sends no `trackable` (album-card.tsx).
-  const suppliers = [
-    ...new Set(
-      albums
-        .flatMap((album) => album.listings)
-        .filter((listing) => listing.trackable === false)
-        .map((listing) => listing.supplier),
-    ),
-  ];
-  if (suppliers.length === 0) return null;
-  return (
-    <Alert.Root status="info" borderRadius="card" mt="6">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>
-          {suppliers.map((supplier) => SUPPLIER_LABEL[supplier]).join('、')} can’t be tracked here
-        </Alert.Title>
-        <Alert.Description>
-          The shop doesn’t let this site’s server read its pages, so its listings have no Track.
-          They can still be found and added to the cart.
-        </Alert.Description>
-      </Alert.Content>
-    </Alert.Root>
-  );
-};
 
 /** Albums a page: the search answers up to 150, best first, so fifteen pages at most. */
 const ALBUMS_PER_PAGE = 10;
@@ -111,11 +75,6 @@ const AlbumPager = ({
     />
   ) : null;
 
-/** A track the API asked a question about, to send again with the answer. */
-interface Pending extends ArtistQuestion {
-  input: TrackListingInput;
-}
-
 /**
  * The albums found, each listing of each with a "Track" that puts that one
  * version on the user's list and opens the album's comparison (tracker.md
@@ -149,38 +108,11 @@ export default function Albums({
   onPageChange: (page: number) => void;
   stale: boolean;
 }) {
-  const router = useRouter();
   const { data: user } = useMe();
-  const track = useTrackListing();
+  const track = useAlbumTrack();
   const correction = useToggleAlbumSplit();
-  const [asking, setAsking] = useState<Pending | null>(null);
   const [splitting, setSplitting] = useState<CatalogAlbumListing | null>(null);
   const { listRef, shown, current, totalPages, turn } = useAlbumPage(albums, page, onPageChange);
-
-  const send = (input: TrackListingInput, albumTitle: string) =>
-    track.mutate(input, {
-      onSuccess: (result) => router.push(`/products/${result.product.id}`),
-      onError: (error) => {
-        const code = offerErrorCode(error);
-        if (code === 'ARTIST_AMBIGUOUS' || code === 'ARTIST_UNREAD') {
-          setAsking({ input, title: albumTitle, artists: ambiguousArtistsOf(error) });
-        }
-      },
-    });
-
-  /** The listing whose last track failed, and why, if no dialog took it on. */
-  const trackFailure = (() => {
-    if (!track.isError || asking) return null;
-    const code = offerErrorCode(track.error);
-    if (code === 'ARTIST_AMBIGUOUS' || code === 'ARTIST_UNREAD') return null;
-    return {
-      listingId: track.variables.catalogEntryId,
-      message:
-        code === 'SHOP_PAGE_UNREADABLE'
-          ? 'The shop’s page couldn’t be read. Try again in a moment.'
-          : 'It couldn’t be tracked. Try again.',
-    };
-  })();
 
   /** The listing whose last correction failed. */
   const correctionFailure = correction.isError
@@ -223,33 +155,17 @@ export default function Albums({
           <AlbumCard
             key={album.key}
             album={album}
-            trackingId={track.isPending ? track.variables.catalogEntryId : null}
-            disabled={track.isPending}
-            failure={trackFailure ?? correctionFailure}
-            onTrack={(listing) =>
-              send(
-                {
-                  catalogEntryId: listing.id,
-                  catalogEntryIds: album.listings.map((each) => each.id),
-                },
-                album.title,
-              )
-            }
+            trackingId={track.trackingId}
+            disabled={track.pending}
+            failure={track.failure ?? correctionFailure}
+            onTrack={(listing) => track.trackListing(listing, album)}
             corrections={corrections}
           />
         ))}
       </Stack>
       <AlbumPager page={current} totalPages={totalPages} onChange={turn} />
       <UntrackableNote albums={shown} />
-      <ArtistDialog
-        question={asking}
-        onClose={() => setAsking(null)}
-        onAnswer={(answer) => {
-          if (!asking) return;
-          setAsking(null);
-          send({ ...asking.input, ...answer }, asking.title);
-        }}
-      />
+      <ArtistDialog {...track.dialog} />
       <ConfirmDialog
         open={!!splitting}
         onOpenChange={(open) => {
