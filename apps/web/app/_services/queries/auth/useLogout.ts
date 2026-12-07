@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { logout } from '@/services/api/auth/logout';
 import { meQueryKey } from '@/services/queries/auth/useMe';
@@ -16,10 +16,12 @@ export const useLogout = () => {
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      // Drop all cached queries first (admin data, products…), then seed `me`
-      // as null so the header shows logged-out without an immediate refetch.
-      queryClient.removeQueries();
+      // `me` is set, never removed: removing a query detaches the header's
+      // observer from it, so a later setQueryData would land in a fresh query
+      // nobody watches and the header would stay logged in. Seeding it as null
+      // notifies the header (no refetch); everything else is dropped.
       queryClient.setQueryData(meQueryKey, null);
+      queryClient.removeQueries({ predicate: (query) => query.queryHash !== hashKey(meQueryKey) });
     },
   });
 };
