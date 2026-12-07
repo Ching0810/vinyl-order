@@ -13,7 +13,15 @@ import { UNREADABLE_SHOPS, type UnreadableShops } from './adapters';
 import { groupIntoAlbums, type Listing } from './album-grouping';
 import { splitsAmong } from './album-splits';
 import { CATALOG_CURRENCY } from './catalog-currency';
-import { albumQueryOf, containsPattern, readListingTitle, searchTitleOf } from './listing-title';
+import {
+  albumQueryOf,
+  artistNamesIn,
+  containsPattern,
+  normalizeName,
+  readListingTitle,
+  searchTitleOf,
+  splitArtistNames,
+} from './listing-title';
 import { taipeiToday } from './supplier-adapter';
 
 /**
@@ -62,7 +70,37 @@ export class CatalogSearchService {
    * @param userId - who is searching, for which listings they track
    */
   async search(query: CatalogSearchQuery, userId: string): Promise<CatalogAlbum[]> {
-    return this.albumsOf(await this.listings(query), ALBUMS, userId);
+    if (!query.artist) {
+      return this.albumsOf(await this.listings(query), ALBUMS, userId, query.availability);
+    }
+    const names = await this.namesOf(query.artist);
+    const today = taipeiToday();
+    const found = await this.listings(query, { artistNames: names.written });
+    const theirs = found.filter((row) =>
+      artistNamesIn(readListingTitle(row.title, today)).some((name) => names.normalized.has(name)),
+    );
+    return this.albumsOf(theirs, ALBUMS, userId, query.availability);
+  }
+
+  /**
+   * Every name of the artist named, for the artist filter (tracker.md
+   * §7.3): as written, to find their listings, and in search form, to test
+   * a title's artist. Split as a title's artist part is — the album page
+   * sends one, "坂本龍一 Ryuichi Sakamoto" — then each name's artist's
+   * other names added. A name no artist has counts alone; two artists
+   * sharing one count together.
+   */
+  private async namesOf(artist: string) {
+    const given = splitArtistNames(artist);
+    const normalized = given.map(normalizeName).filter(Boolean);
+    const aliases = await this.prisma.artistAlias.findMany({
+      where: { artist: { aliases: { some: { normalized: { in: normalized } } } } },
+      select: { name: true, normalized: true },
+    });
+    return {
+      written: [...given, ...aliases.map((alias) => alias.name)],
+      normalized: new Set([...normalized, ...aliases.map((alias) => alias.normalized)]),
+    };
   }
 
   /**
@@ -87,7 +125,7 @@ export class CatalogSearchService {
       used: entry.isUsed,
       nonVinyl: !entry.isVinyl,
     };
-    const [album] = await this.albumsOf(await this.listings(query, entry.id), 1, userId);
+    const [album] = await this.albumsOf(await this.listings(query, { first: entry.id }), 1, userId);
     return album;
   }
 
@@ -96,19 +134,59 @@ export class CatalogSearchService {
    * whether this user tracks it and its price and stock as far as search
    * knows.
    *
+   * Every listing found gets its price and stock before any is grouped or
+   * cut, as `availability` filters on them (tracker.md §7.3): filtering the
+   * albums already cut would drop the ones past the cut that match.
+   *
    * @param found - best first; albums keep that order, by their best listing
    * @param count - albums kept, the first
+   * @param availability - only the listings of this availability; any without
    */
   private async albumsOf(
     found: CatalogRow[],
     count: number,
     userId: string,
+    availability?: Availability,
   ): Promise<CatalogAlbum[]> {
     const today = taipeiToday();
-    const isSplit = await splitsAmong(this.prisma, found);
-    const groups = groupIntoAlbums<CatalogRow>(found, today, isSplit).slice(0, count);
-    const listings = groups.flatMap((group) => group.listings);
+    const offerFor = await this.offersOf(found, userId);
+    const walkedAt = new Map(
+      (await this.prisma.catalogStockRun.findMany()).map((run) => [run.supplier, run.finishedAt]),
+    );
+    const read = found.map((row): StockedRow => ({
+      ...row,
+      stock: stockOf(row, offerFor(row), walkedAt.get(row.supplier), today),
+    }));
+    const kept = availability
+      ? read.filter((row) => row.stock.availability === availability)
+      : read;
 
+    const isSplit = await splitsAmong(this.prisma, kept);
+    const groups = groupIntoAlbums<StockedRow>(kept, today, isSplit).slice(0, count);
+
+    return groups.map((group) => ({
+      key: group.listings[0].id,
+      artist: group.artist,
+      title: group.title,
+      imageUrl: group.listings.find((listing) => listing.imageUrl)?.imageUrl ?? null,
+      score: group.listings[0].score,
+      listings: group.listings.map((listing) => ({
+        ...toHit(listing),
+        watched: (offerFor(listing)?.watches.length ?? 0) > 0,
+        trackable: !this.unreadable.has(listing.supplier),
+        ...listing.stock,
+        split: isSplit(listing),
+      })),
+      productId:
+        group.listings.map((listing) => offerFor(listing)?.productId).find(Boolean) ?? null,
+    }));
+  }
+
+  /**
+   * The offers of records holding any of these listings, each with whether
+   * this user tracks it, looked up by listing.
+   */
+  private async offersOf(listings: Listing[], userId: string) {
     const tracked = listings.length
       ? await this.prisma.offer.findMany({
           where: {
@@ -131,47 +209,35 @@ export class CatalogSearchService {
     const offerOf = new Map(
       tracked.map((offer) => [`${offer.supplier}/${offer.externalId}`, offer]),
     );
-    const offerFor = (listing: Listing) => offerOf.get(`${listing.supplier}/${listing.externalId}`);
-    const walkedAt = new Map(
-      (await this.prisma.catalogStockRun.findMany()).map((run) => [run.supplier, run.finishedAt]),
-    );
-
-    return groups.map((group) => ({
-      key: group.listings[0].id,
-      artist: group.artist,
-      title: group.title,
-      imageUrl: group.listings.find((listing) => listing.imageUrl)?.imageUrl ?? null,
-      score: group.listings[0].score,
-      listings: group.listings.map((listing) => {
-        const offer = offerFor(listing);
-        return {
-          ...toHit(listing),
-          watched: (offer?.watches.length ?? 0) > 0,
-          trackable: !this.unreadable.has(listing.supplier),
-          ...stockOf(listing, offer, walkedAt.get(listing.supplier), today),
-          split: isSplit(listing),
-        };
-      }),
-      productId:
-        group.listings.map((listing) => offerFor(listing)?.productId).find(Boolean) ?? null,
-    }));
+    return (listing: Listing) => offerOf.get(`${listing.supplier}/${listing.externalId}`);
   }
 
   /**
+   * @param artistNames - an artist's names: only titles naming one of them,
+   *   which the caller then tests for being theirs
    * @param first - a listing read first whatever it scores, for the album
    *   page: the albums then start with the one around it
    */
   private listings(
     { q, supplier, used, nonVinyl }: CatalogSearchQuery,
-    first?: string,
+    { artistNames = [], first }: { artistNames?: string[]; first?: string } = {},
   ): Promise<CatalogRow[]> {
-    const query = searchTitleOf(q);
+    const words = q === undefined ? null : searchTitleOf(q);
+    const names = [...new Set(artistNames.map(searchTitleOf))];
+    // Ranked by the words, or with none, by the artist's name.
+    const query = words ?? names[0] ?? '';
+    const matched = (text: string) =>
+      Prisma.sql`(${text} <% "searchTitle" OR "searchTitle" LIKE ${containsPattern(text)})`;
+    const conditions = [
+      ...(words === null ? [] : [matched(words)]),
+      ...(names.length ? [Prisma.sql`(${Prisma.join(names.map(matched), ' OR ')})`] : []),
+    ];
     return this.prisma.$queryRaw<CatalogRow[]>`
       SELECT "id", "supplier", "externalId", "url", "title", "imageUrl", "isVinyl", "isUsed",
              "priceCents", "availability", "stockQty",
              word_similarity(${query}, "searchTitle") AS "score"
       FROM "CatalogEntry"
-      WHERE (${query} <% "searchTitle" OR "searchTitle" LIKE ${containsPattern(query)}
+      WHERE ((${Prisma.join(conditions, ' AND ')})
              ${first ? Prisma.sql`OR "id" = ${first}` : Prisma.empty})
         ${supplier ? Prisma.sql`AND "supplier" = ${supplier}::"Supplier"` : Prisma.empty}
         ${used ? Prisma.empty : Prisma.sql`AND NOT "isUsed"`}
@@ -202,6 +268,11 @@ interface CatalogRow extends Listing {
   priceCents: number | null;
   availability: Availability | null;
   stockQty: number | null;
+}
+
+/** A listing found, with its price and stock as search shows them. */
+interface StockedRow extends CatalogRow {
+  stock: ReturnType<typeof stockOf>;
 }
 
 /** What a record's offer last read from the listing's product page. */

@@ -9,8 +9,8 @@ import EmptyState from '@/components/ui/empty-state';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import {
   type CatalogSearchState,
-  MIN_SEARCH_LENGTH,
   catalogSearchHref,
+  toCatalogQuery,
 } from '@/lib/utils/catalog-search';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useCatalogSearch } from '@/services/queries/catalog/useCatalogSearch';
@@ -70,14 +70,16 @@ export default function AlbumSearch({
     }
   }, [settled, search, router]);
 
-  const searchable = search.q.length >= MIN_SEARCH_LENGTH;
+  // Words long enough, or an artist: their albums with no words at all.
+  const query = toCatalogQuery(search);
+  const searchable = query !== null;
   const {
     data: albums,
     isPending,
     isError,
     isFetching,
-  } = useCatalogSearch(search, {
-    enabled: searchable && !!user,
+  } = useCatalogSearch(query, {
+    enabled: !!user,
   });
 
   /** A popular listing picked: its words in the box, the box in view. */

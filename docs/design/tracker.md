@@ -847,6 +847,9 @@ here needs a search engine at tens of thousands of rows.
 - **Every shop unless one is named** (`supplier`). Across all three, a
   search already shows who carries a record; one shop is for picking the
   primary below.
+- **Any availability unless one is named** (`availability`: in stock,
+  pre-order or sold out), and **any artist unless one is named**
+  (`artist`), below.
 
 **Search answers with albums** (2026-11-20). The best 120 listings found
 are grouped: two listings are one album when their titles, read as §6.2
@@ -906,6 +909,50 @@ Paging in the API was weighed, two ways, and not done:
 The listings search finds only when asked carry a badge, **Used** or
 **CD / other**: they join the album their new vinyl is in, and without
 one nothing told them apart.
+
+**Filtering by availability** (2026-12-07). Keeps the listings in stock,
+on pre-order or sold out, as search shows them; an album none of whose
+listings is left is dropped, as one is when a shop is named.
+
+- **Applied after the query, before the 150.** A listing's availability
+  isn't a column: it is the newer of its record's offer and the catalog,
+  or read from its title (§12.3), worked out once the listings are read.
+  So all 500 listings get theirs, not only the first 150 albums', and the
+  filter runs before the cut — filtering the 150 already cut would drop
+  the albums past it that match. The cost is the offer lookup over 500
+  listings instead of the 150 albums', one indexed query.
+- **One at a time, as the shop is.** "Unknown" isn't offered: it says
+  nothing is known, not that something is.
+- **The album page ignores it:** it shows every version (§12.3).
+
+**Filtering by artist** (2026-12-07). Keeps the listings whose title's
+artist is the one named, rather than any title the name appears in: a
+search for "Adele" also finds a tribute album or a compilation that names
+her, and misses nothing an artist filter would find, but shows what isn't
+hers.
+
+- **The same test as grouping:** a title's artist part, split into names
+  (`splitArtistNames`) in search form (`normalizeName`), and the listing
+  kept if one of them is the artist's. A record by two artists ("Adele /
+  X") is in both.
+- **With the artist's aliases** (§5.7): the name is looked up among
+  `ArtistAlias`, and if an artist has it, every name of theirs counts —
+  "坂本龍一" finds the titles that say "Ryuichi Sakamoto". A name no
+  artist has (an album nobody tracks, from its page) counts alone; two
+  artists sharing it count together. **What's sent is split as a title's
+  artist part is**: the album page sends that part whole ("坂本龍一
+  Ryuichi Sakamoto"), and each of its names counts — a duet's page opens
+  both artists' albums.
+- **Found by search, then filtered:** the query reads the listings any
+  alias matches as search does (word similarity or substring), then the
+  test above keeps the artist's. A title holds its artist's name, so none
+  is missed, and the trigram index still serves.
+- **The words become optional:** with an artist, no words lists their
+  albums; words search among them ("25").
+- **By name in the URL** (`?artist=Adele`), not an artist's id: the album
+  page has a name and no artist, and a name reads and shares.
+- **Weighed:** a title whose artist part can't be read isn't the artist's,
+  so it is left out. A missing album was preferred to a stranger's.
 
 **Tracking a listing** (`POST /watches`, any member) sends the listing
 picked and every listing of its album: the record holding any of them is
@@ -1740,33 +1787,33 @@ The token can do more now, so two rows join §9.4's table:
 All admin-only, except the reads a visitor's pages make and the supplier
 orders, which any signed-in user has for their own (§12.1).
 
-| Method and path                                 | Purpose                                                              |
-| ----------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /catalog/search?q=&supplier=`              | albums found, any member; `used`, `nonVinyl` (§7.3)                  |
-| `GET /catalog/albums/:catalogEntryId`           | the album a listing is in, any member; 404 once delisted (§12.3)     |
-| `GET/POST /watches`, `DELETE /watches/:offerId` | my tracked versions; track a listing; stop tracking (§5.8)           |
-| `POST /admin/products/from-catalog`             | create a product and its first offer from an entry                   |
-| `GET /admin/products/:id/candidates`            | candidates at the other suppliers                                    |
-| `POST /admin/products/:id/offers`               | attach a confirmed candidate (or a pasted URL)                       |
-| `DELETE /admin/offers/:id`                      | removed 2026-11-26: a wrong match is split in search (§7.3)          |
-| `POST /admin/album-splits`                      | take a listing out of its album, for everyone (§7.3, §5.9)           |
-| `DELETE /admin/album-splits/:catalogEntryId`    | put it back                                                          |
-| `POST /admin/products/:id/refresh`              | re-fetch the product's offers                                        |
-| `PATCH /admin/artists/:id`                      | rename; add or remove aliases                                        |
-| `GET /products/:id/offers`                      | a tracked record and every offer; public, 404 if not tracked         |
-| `GET /catalog/popular`                          | what's popular at the shops, by their own lists; public              |
-| `POST /products/:id/refresh`                    | any member; a record at most every ten minutes (429)                 |
-| `PUT /watches/:offerId`                         | track a version from its record's comparison                         |
-| `GET /notifications?first=&after=`              | my notifications, newest first, a page at a time (§5.10)             |
-| `GET /notifications/unread-count`               | how many I haven't read, for the header                              |
-| `POST /notifications/read`                      | mark all mine read                                                   |
-| `GET /admin/dashboard`                          | the home page's three sections (§12.2)                               |
-| `GET /products/hot`, `GET /products/slides`     | removed, with the carousel                                           |
-| `POST /cart/items`                              | takes `offerId`                                                      |
-| `GET/POST /supplier-orders`                     | my orders; record one (409 if already recorded)                      |
-| `GET/PATCH/DELETE /supplier-orders/:id`         | read, change (§9.1, §9.3), delete; 404 if not mine                   |
-| `POST /supplier-orders/import`                  | one confirmation or notice email, with the import token (§9.4, §9.5) |
-| `GET/POST/DELETE /supplier-orders/import-token` | whether I have one; create or replace it; revoke                     |
+| Method and path                                 | Purpose                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /catalog/search?q=&supplier=`              | albums found, any member; `used`, `nonVinyl`, `availability`, `artist` (§7.3) |
+| `GET /catalog/albums/:catalogEntryId`           | the album a listing is in, any member; 404 once delisted (§12.3)              |
+| `GET/POST /watches`, `DELETE /watches/:offerId` | my tracked versions; track a listing; stop tracking (§5.8)                    |
+| `POST /admin/products/from-catalog`             | create a product and its first offer from an entry                            |
+| `GET /admin/products/:id/candidates`            | candidates at the other suppliers                                             |
+| `POST /admin/products/:id/offers`               | attach a confirmed candidate (or a pasted URL)                                |
+| `DELETE /admin/offers/:id`                      | removed 2026-11-26: a wrong match is split in search (§7.3)                   |
+| `POST /admin/album-splits`                      | take a listing out of its album, for everyone (§7.3, §5.9)                    |
+| `DELETE /admin/album-splits/:catalogEntryId`    | put it back                                                                   |
+| `POST /admin/products/:id/refresh`              | re-fetch the product's offers                                                 |
+| `PATCH /admin/artists/:id`                      | rename; add or remove aliases                                                 |
+| `GET /products/:id/offers`                      | a tracked record and every offer; public, 404 if not tracked                  |
+| `GET /catalog/popular`                          | what's popular at the shops, by their own lists; public                       |
+| `POST /products/:id/refresh`                    | any member; a record at most every ten minutes (429)                          |
+| `PUT /watches/:offerId`                         | track a version from its record's comparison                                  |
+| `GET /notifications?first=&after=`              | my notifications, newest first, a page at a time (§5.10)                      |
+| `GET /notifications/unread-count`               | how many I haven't read, for the header                                       |
+| `POST /notifications/read`                      | mark all mine read                                                            |
+| `GET /admin/dashboard`                          | the home page's three sections (§12.2)                                        |
+| `GET /products/hot`, `GET /products/slides`     | removed, with the carousel                                                    |
+| `POST /cart/items`                              | takes `offerId`                                                               |
+| `GET/POST /supplier-orders`                     | my orders; record one (409 if already recorded)                               |
+| `GET/PATCH/DELETE /supplier-orders/:id`         | read, change (§9.1, §9.3), delete; 404 if not mine                            |
+| `POST /supplier-orders/import`                  | one confirmation or notice email, with the import token (§9.4, §9.5)          |
+| `GET/POST/DELETE /supplier-orders/import-token` | whether I have one; create or replace it; revoke                              |
 
 Shapes go in `packages/shared` as now.
 
@@ -1826,9 +1873,10 @@ The carousel, the hot list and the admin hero page go (step 1).
 
 ### 12.3 Pages
 
-- **Search (`/search`, any member):** a keyword box, a shop picker,
-  "used" and "CDs and other goods" toggles, all kept in the URL so going
-  back keeps them. Results are albums (§7.3): artist and title, then each
+- **Search (`/search`, any member):** a keyword box, a shop picker, an
+  availability picker, "used" and "CDs and other goods" toggles, and the
+  artist when one is named — a chip, "Artist: Adele ×", that removing
+  drops — all kept in the URL so going back keeps them (§7.3). Results are albums (§7.3): artist and title, then each
   listing — a version at a shop — with its own cover, the shop's own
   title, its price, availability, count when the shop keeps one, and how
   old they are, and its own "Track", which puts that version on my list
@@ -1856,11 +1904,12 @@ The carousel, the hot list and the admin hero page go (step 1).
   its row, as from search (§8). Later: the
   candidates and aliases for the admin, "record an order" per offer, and
   "ordered at THT · preparing" when a supplier order holds it. **The
-  artist's name searches for them** (2026-12-07): their albums at every
-  shop.
+  artist's name opens their albums** (2026-12-07): search filtered by the
+  artist, every shop, aliases included (§7.3) — first a search for the
+  name, which showed anything that named them.
 - **Album page (`/albums/:catalogEntryId`, any member, 2026-12-07):** an
   album nobody tracks yet, from the catalog alone. The album on top —
-  cover, artist (a search for them), title, how many versions at how many
+  cover, artist (their albums, as on the product page), title, how many versions at how many
   shops — then **every version unfolded**, each the listing row search
   shows: price, availability, count and how old they are, "Add to cart",
   and "Track", which asks who the artist is when the API can't tell and

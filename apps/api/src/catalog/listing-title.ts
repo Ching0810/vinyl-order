@@ -188,6 +188,14 @@ export const albumQueryOf = (raw: string, today: string): string => {
   return [read.artist, read.title].filter(Boolean).join(' ') || raw;
 };
 
+/**
+ * The artists a title names, each in search form: what grouping compares
+ * (album-grouping.ts) and the artist filter tests (tracker.md §7.3). None
+ * when the title has no artist part.
+ */
+export const artistNamesIn = (title: ListingTitle): string[] =>
+  title.artist ? splitArtistNames(title.artist).map(normalizeName).filter(Boolean) : [];
+
 /** The format a note or tag names: `黑膠唱片 2LP` → `2LP`, `日版CD` → `CD`. */
 const formatNamed = (text: string): string | null => {
   const sized = /(\d?)\s?(LP|CD|EP)\b/i.exec(text);

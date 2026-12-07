@@ -1,6 +1,6 @@
 import type { CatalogSearchHit } from '@vinyl-order/shared';
 
-import { normalizeName, readListingTitle, splitArtistNames } from './listing-title';
+import { artistNamesIn, normalizeName, readListingTitle } from './listing-title';
 
 /** A search hit with the shop's id for it, to find the record tracking it. */
 export interface Listing extends CatalogSearchHit {
@@ -41,9 +41,7 @@ export const groupIntoAlbums = <T extends Listing>(
     const title = readListingTitle(listing.title, today);
     return {
       title,
-      artists: title.artist
-        ? splitArtistNames(title.artist).map(normalizeName).filter(Boolean)
-        : [],
+      artists: artistNamesIn(title),
       album: normalizeName(title.title),
       split: isSplit(listing),
     };
