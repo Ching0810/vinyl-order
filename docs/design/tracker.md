@@ -2188,8 +2188,8 @@ then drops them all together, with nothing left reading them.
    but AWS WAF's challenge, a page that asks a browser to run a script
    before it lets one through. It isn't run (§4). So the deployed API
    names the shops it can't read, `UNREADABLE_SHOPS=candlelight`
-   (deploy.md §7): search marks their listings not trackable, their cards
-   have no "Track" and one note under the results says why, and no page of
+   (deploy.md §7): search marks their listings not trackable, their cards'
+   "Track" is greyed out and one note under the results says why, and no page of
    theirs is asked for — tracking an album skips such a listing as it
    skips one that failed. They are still found, priced and bought, from
    the catalog a laptop syncs (§7.2). The web reads a missing `trackable`

@@ -22,7 +22,7 @@ export interface Correction {
  * One version at one shop: its cover, shop, whether it can be bought as far
  * as search knows, its own title, "Add to cart" when it's in stock and
  * priced — the demo store sells the shop's listing (tracker.md §8) —
- * "Track" or "Tracking", none for a shop this site can't read, and the
+ * "Track" or "Tracking", greyed out for a shop this site can't read, and the
  * admin's correction.
  *
  * @param coverHref - where the cover opens, or null for a plain cover: the
@@ -87,18 +87,19 @@ export default function ListingRow({
             <Button asChild size="xs" variant="subtle" colorPalette="brand" borderRadius="full">
               <NextLink href={`/products/${productId}`}>Tracking</NextLink>
             </Button>
-          ) : listing.trackable === false ? null : (
-            // `=== false`, not falsy: the web deploys before the API, and an API
-            // a release behind sends no `trackable` — every listing would lose
-            // its Track for those minutes. The note under the results says why
-            // a shop's listings have none (albums.tsx).
+          ) : (
+            // A shop this site can't read keeps its Track, greyed out, so the
+            // row looks like the others; the note under the results says why
+            // (untrackable-note.tsx). `=== false`, not falsy: the web deploys
+            // before the API, and an API a release behind sends no
+            // `trackable` — every Track would grey out for those minutes.
             <Button
               size="xs"
               colorPalette="brand"
               borderRadius="full"
               loading={tracking}
               loadingText="Tracking…"
-              disabled={!!disabled && !tracking}
+              disabled={listing.trackable === false || (!!disabled && !tracking)}
               onClick={onTrack}
             >
               Track
