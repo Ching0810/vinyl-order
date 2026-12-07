@@ -181,7 +181,7 @@ const ListingRow = ({
 }) => (
   <Stack as="li" gap="1">
     <HStack gap="3" align="center">
-      <Cover src={listing.imageUrl} size={{ base: '14', md: '16' }} px={64} />
+      <ListingCover listing={listing} productId={productId} />
       <Stack gap="1" flex="1" minW="0" align="start">
         <HStack gap="1.5" wrap="wrap">
           <SupplierBadge supplier={listing.supplier} />
@@ -256,6 +256,27 @@ const ListingRow = ({
     ) : null}
   </Stack>
 );
+
+/**
+ * The listing's cover, opening its album's record when there is one. Only a
+ * tracked album has a record; the others' covers stay plain, as a Track is
+ * what makes one.
+ */
+const ListingCover = ({
+  listing,
+  productId,
+}: {
+  listing: CatalogAlbumListing;
+  productId: string | null;
+}) => {
+  const cover = <Cover src={listing.imageUrl} size={{ base: '14', md: '16' }} px={64} />;
+  if (!productId) return cover;
+  return (
+    <NextLink href={`/products/${productId}`} aria-label={listing.title}>
+      {cover}
+    </NextLink>
+  );
+};
 
 /**
  * The listing's price, its count when the shop keeps one, and how old they
