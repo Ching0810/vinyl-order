@@ -1743,6 +1743,7 @@ orders, which any signed-in user has for their own (§12.1).
 | Method and path                                 | Purpose                                                              |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
 | `GET /catalog/search?q=&supplier=`              | albums found, any member; `used`, `nonVinyl` (§7.3)                  |
+| `GET /catalog/albums/:catalogEntryId`           | the album a listing is in, any member; 404 once delisted (§12.3)     |
 | `GET/POST /watches`, `DELETE /watches/:offerId` | my tracked versions; track a listing; stop tracking (§5.8)           |
 | `POST /admin/products/from-catalog`             | create a product and its first offer from an entry                   |
 | `GET /admin/products/:id/candidates`            | candidates at the other suppliers                                    |
@@ -1839,7 +1840,8 @@ The carousel, the hot list and the admin hero page go (step 1).
   product page — **and the catalog**, read from the list pages as of the
   shop's last stock walk (§7.2). A listing neither has read (one added
   since) says **"Unknown"**, or "Pre-order" if its title says so; never a
-  guess.
+  guess. **A listing's cover opens its album** (2026-12-07): the record's
+  page when the album is tracked, the album page below when not.
 - **Product page (`/products/:id`):** for a tracked record, the album on
   top — cover, artist, title, how many versions at how many shops — then
   its comparison: **a row for each version at each shop**, with its own
@@ -1853,7 +1855,39 @@ The carousel, the hot list and the admin hero page go (step 1).
   here (§7.3). A version in stock goes into the demo store's cart from
   its row, as from search (§8). Later: the
   candidates and aliases for the admin, "record an order" per offer, and
-  "ordered at THT · preparing" when a supplier order holds it.
+  "ordered at THT · preparing" when a supplier order holds it. **The
+  artist's name searches for them** (2026-12-07): their albums at every
+  shop.
+- **Album page (`/albums/:catalogEntryId`, any member, 2026-12-07):** an
+  album nobody tracks yet, from the catalog alone. The album on top —
+  cover, artist (a search for them), title, how many versions at how many
+  shops — then **every version unfolded**, each the listing row search
+  shows: price, availability, count and how old they are, "Add to cart",
+  and "Track", which asks who the artist is when the API can't tell and
+  opens the record's page, as from search. The album is **the search's own
+  grouping, around the listing**: its title read for artist and album,
+  those searched as search does, and the album holding the listing kept.
+  New vinyl unless the listing is used or not vinyl, then those too, as a
+  search for it would be. **A tracked album has no album page**: it opens
+  the record's instead, the one page an album has once it's a record. No
+  "Not this album" here: a wrong match is corrected in search, as on the
+  record's page. A listing the shop took down is gone from the copy (§7.2),
+  and its page a 404.
+
+  **⚖️ Decision (2026-12-07): browsing reads the copy; only tracking makes
+  a record.** Search's albums had nowhere to open: a record exists only
+  once someone tracks, so only those covers led anywhere, and nothing said
+  why the others didn't. Weighed and not chosen: **a record made on
+  opening** — every visit a live read of each shop's page, slow and able to
+  fail (§6.4), and anyone browsing, crawlers included, filling the database
+  with records nobody tracks; **covers only for tracked albums**, as first
+  built — the data model showing through as a link that's sometimes there.
+  The album page writes nothing and asks no shop: its prices are the
+  catalog's, as old as search says they are. **Its address is a listing's
+  id**, not the album's: an album is grouped at each search and has no id
+  of its own, and an entry keeps its id across syncs — upserted on the
+  shop's own id (§7.2) — until the shop delists it.
+
 - **Home (`/`) is the search** (2026-11-20): the search box on top; before
   anything is searched, **"Popular now"** — the shops' own popular lists,
   §7.2 — whose tiles search for their album; once something is searched,
@@ -2190,3 +2224,7 @@ then drops them all together, with nothing left reading them.
   (§5.7).
 - **Adapters** — three platforms, four shops, one interface; a fifth shop is
   a class, not a migration (§6.1).
+- **A read model for browsing, writes only on intent** — the album page
+  reads the nightly copy and makes nothing; a record, its live reads and
+  its history start only when someone tracks. A page view that wrote would
+  let crawlers fill the database (§12.3).
