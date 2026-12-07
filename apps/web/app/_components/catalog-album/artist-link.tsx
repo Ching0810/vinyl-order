@@ -1,13 +1,15 @@
 import { Link } from '@chakra-ui/react';
 import NextLink from 'next/link';
 
-import { catalogSearchHref } from '@/lib/utils/catalog-search';
+import { NEW_CATALOG_SEARCH, catalogSearchHref } from '@/lib/utils/catalog-search';
 
 /**
- * An album's artist above its title, opening their albums at every shop: a
- * search for the name, with search's own defaults (tracker.md §12.3).
+ * An album's artist above its title, opening their albums at every shop:
+ * search filtered by the artist, by any of their names, with no words and
+ * search's own defaults (tracker.md §7.3, §12.3).
  *
- * @param name - the artist as the page names them
+ * @param name - the artist as the page names them; on the album page, the
+ *   title's whole artist part, which the API splits into names
  */
 export default function ArtistLink({ name }: { name: string }) {
   return (
@@ -18,11 +20,7 @@ export default function ArtistLink({ name }: { name: string }) {
       color="fg.muted"
       _hover={{ color: 'fg' }}
     >
-      <NextLink
-        href={catalogSearchHref({ q: name, supplier: undefined, used: false, nonVinyl: false })}
-      >
-        {name}
-      </NextLink>
+      <NextLink href={catalogSearchHref({ ...NEW_CATALOG_SEARCH, artist: name })}>{name}</NextLink>
     </Link>
   );
 }

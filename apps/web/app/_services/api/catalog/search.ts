@@ -4,19 +4,23 @@ import { http } from '@/lib/core/http';
 
 /**
  * GET /catalog/search — the shops' copied catalogs, as albums: each with its
- * listing at every shop that carries it, best first, up to 30. Signed in
- * only. New vinyl unless `used` or `nonVinyl` asks for more; a flag is sent
- * only when on.
+ * listing at every shop that carries it, best first, up to 150. Signed in
+ * only. Words, an artist, or both; new vinyl unless `used` or `nonVinyl`
+ * asks for more. A flag is sent only when on, a filter only when set.
  */
 export const searchCatalog = ({
   q,
+  artist,
   supplier,
+  availability,
   used,
   nonVinyl,
 }: CatalogSearchQuery): Promise<CatalogAlbum[]> =>
   http.get<CatalogAlbum[]>('/catalog/search', {
     q,
+    artist,
     supplier,
+    availability,
     used: used || undefined,
     nonVinyl: nonVinyl || undefined,
   });
