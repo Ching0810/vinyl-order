@@ -125,6 +125,23 @@ describe('EasyStore adapter (e2e)', () => {
       });
     });
 
+    it('Cosmic: a record sold in two options, its price from the first', async () => {
+      const page = 'https://www.cosmicmusicrecord.com/products/-lp-adele-19';
+      const fetcher = fakeFetcher({ [page]: fixture('easystore-cosmic-options.html') });
+      const adapter = new EasyStoreAdapter(COSMIC, { fetcher, today: () => TODAY });
+
+      expect(await adapter.fetchOffer(page)).toMatchObject({
+        externalId: '-lp-adele-19',
+        sourceTitle: '愛黛兒 Adele- 19（黑膠唱片 LP）',
+        priceCents: 102_000,
+        currency: 'TWD',
+        // Options "預購, LP" (15) and "現貨, LP" (none).
+        availability: 'pre_order',
+        stockQty: 15,
+        imageUrl: 'https://cdn.store-assets.com/s/971474/i/59930175.jpeg',
+      });
+    });
+
     it('sold out when no option can be bought', async () => {
       const html = fixture('easystore-tht-in-stock.html').replace(
         '"available":true',
