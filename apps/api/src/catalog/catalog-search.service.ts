@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CatalogAlbum,
   CatalogAlbumListing,
@@ -13,7 +13,7 @@ import { UNREADABLE_SHOPS, type UnreadableShops } from './adapters';
 import { groupIntoAlbums, type Listing } from './album-grouping';
 import { splitsAmong } from './album-splits';
 import { CATALOG_CURRENCY } from './catalog-currency';
-import { containsPattern, readListingTitle, searchTitleOf } from './listing-title';
+import { albumQueryOf, containsPattern, readListingTitle, searchTitleOf } from './listing-title';
 import { taipeiToday } from './supplier-adapter';
 
 /**
@@ -62,10 +62,51 @@ export class CatalogSearchService {
    * @param userId - who is searching, for which listings they track
    */
   async search(query: CatalogSearchQuery, userId: string): Promise<CatalogAlbum[]> {
+    return this.albumsOf(await this.listings(query), ALBUMS, userId);
+  }
+
+  /**
+   * The album a listing is in, for its page (tracker.md §12.3): its title's
+   * artist and album searched as search does — new vinyl, unless the
+   * listing is used or not vinyl — with the listing read first, so the
+   * first album is the one around it.
+   *
+   * @param catalogEntryId - the listing
+   * @param userId - who is asking, for which listings they track
+   * @throws 404 - no such listing: never one, or the shop delisted it (§7.2)
+   */
+  async album(catalogEntryId: string, userId: string): Promise<CatalogAlbum> {
+    const entry = await this.prisma.catalogEntry.findUnique({
+      where: { id: catalogEntryId },
+      select: { id: true, title: true, isVinyl: true, isUsed: true },
+    });
+    if (!entry) throw new NotFoundException('Catalog entry not found');
+    const query = {
+      q: albumQueryOf(entry.title, taipeiToday()),
+      supplier: undefined,
+      used: entry.isUsed,
+      nonVinyl: !entry.isVinyl,
+    };
+    const [album] = await this.albumsOf(await this.listings(query, entry.id), 1, userId);
+    return album;
+  }
+
+  /**
+   * Listings into albums, each with its record if any, and per listing
+   * whether this user tracks it and its price and stock as far as search
+   * knows.
+   *
+   * @param found - best first; albums keep that order, by their best listing
+   * @param count - albums kept, the first
+   */
+  private async albumsOf(
+    found: CatalogRow[],
+    count: number,
+    userId: string,
+  ): Promise<CatalogAlbum[]> {
     const today = taipeiToday();
-    const found = await this.listings(query);
     const isSplit = await splitsAmong(this.prisma, found);
-    const groups = groupIntoAlbums<CatalogRow>(found, today, isSplit).slice(0, ALBUMS);
+    const groups = groupIntoAlbums<CatalogRow>(found, today, isSplit).slice(0, count);
     const listings = groups.flatMap((group) => group.listings);
 
     const tracked = listings.length
@@ -116,20 +157,29 @@ export class CatalogSearchService {
     }));
   }
 
-  private listings({ q, supplier, used, nonVinyl }: CatalogSearchQuery): Promise<CatalogRow[]> {
+  /**
+   * @param first - a listing read first whatever it scores, for the album
+   *   page: the albums then start with the one around it
+   */
+  private listings(
+    { q, supplier, used, nonVinyl }: CatalogSearchQuery,
+    first?: string,
+  ): Promise<CatalogRow[]> {
     const query = searchTitleOf(q);
     return this.prisma.$queryRaw<CatalogRow[]>`
       SELECT "id", "supplier", "externalId", "url", "title", "imageUrl", "isVinyl", "isUsed",
              "priceCents", "availability", "stockQty",
              word_similarity(${query}, "searchTitle") AS "score"
       FROM "CatalogEntry"
-      WHERE (${query} <% "searchTitle" OR "searchTitle" LIKE ${containsPattern(query)})
+      WHERE (${query} <% "searchTitle" OR "searchTitle" LIKE ${containsPattern(query)}
+             ${first ? Prisma.sql`OR "id" = ${first}` : Prisma.empty})
         ${supplier ? Prisma.sql`AND "supplier" = ${supplier}::"Supplier"` : Prisma.empty}
         ${used ? Prisma.empty : Prisma.sql`AND NOT "isUsed"`}
         ${nonVinyl ? Prisma.empty : Prisma.sql`AND "isVinyl"`}
       -- Among equal scores, the title closest to the query as a whole: a
       -- bare "Abbey Road" before a box set that contains it.
-      ORDER BY "score" DESC, similarity(${query}, "searchTitle") DESC, "title", "id"
+      ORDER BY ${first ? Prisma.sql`"id" = ${first} DESC,` : Prisma.empty}
+               "score" DESC, similarity(${query}, "searchTitle") DESC, "title", "id"
       LIMIT ${LISTINGS}
     `;
   }
