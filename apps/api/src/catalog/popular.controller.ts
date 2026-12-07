@@ -3,7 +3,7 @@ import type { PopularListing } from '@vinyl-order/shared';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { CATALOG_CURRENCY } from './catalog-currency';
-import { readListingTitle } from './listing-title';
+import { albumQueryOf } from './listing-title';
 import { taipeiToday } from './supplier-adapter';
 
 /** Listings in the home page's popular section. */
@@ -51,21 +51,18 @@ export class PopularController {
     return turns
       .sort((a, b) => a.turn - b.turn)
       .slice(0, POPULAR)
-      .map(({ entry }) => {
-        const read = readListingTitle(entry.title, today);
-        return {
-          id: entry.id,
-          supplier: entry.supplier,
-          url: entry.url,
-          title: entry.title,
-          imageUrl: entry.imageUrl,
-          // Filtered above: a price and a buyable availability.
-          priceCents: entry.priceCents!,
-          currency: CATALOG_CURRENCY,
-          availability: entry.availability === 'pre_order' ? 'pre_order' : 'in_stock',
-          searchQuery: [read.artist, read.title].filter(Boolean).join(' ') || entry.title,
-          rank: entry.popularRank!,
-        };
-      });
+      .map(({ entry }) => ({
+        id: entry.id,
+        supplier: entry.supplier,
+        url: entry.url,
+        title: entry.title,
+        imageUrl: entry.imageUrl,
+        // Filtered above: a price and a buyable availability.
+        priceCents: entry.priceCents!,
+        currency: CATALOG_CURRENCY,
+        availability: entry.availability === 'pre_order' ? 'pre_order' : 'in_stock',
+        searchQuery: albumQueryOf(entry.title, today),
+        rank: entry.popularRank!,
+      }));
   }
 }

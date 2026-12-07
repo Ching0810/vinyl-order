@@ -546,4 +546,114 @@ describe('Catalog search (e2e)', () => {
       });
     });
   });
+
+  /** An album nobody tracks yet has a page of its own, from the copy (§12.3). */
+  describe('the album a listing is in', () => {
+    const albumOf = (token: string, catalogEntryId: string, status = 200) =>
+      request(app.getHttpServer())
+        .get(`/catalog/albums/${catalogEntryId}`)
+        .set({ Authorization: `Bearer ${token}` })
+        .expect(status);
+
+    const suppliersOf = (album: CatalogAlbum) =>
+      album.listings.map((listing) => listing.supplier).sort();
+
+    it('anyone signed in, no one else', async () => {
+      const [tht] = await listed('tht', ['Coldplay - Parachutes LP']);
+
+      await request(app.getHttpServer()).get(`/catalog/albums/${tht.id}`).expect(401);
+      await albumOf(await createUser('customer'), tht.id);
+    });
+
+    it('the album’s listings at every shop, in search’s shape; other albums left out', async () => {
+      const member = await createUser('customer');
+      await listed('tht', ['Coldplay - Parachutes LP', 'Coldplay - Parachutes Live LP']);
+      const [cosmic] = await listed('cosmic', ['Coldplay - Parachutes（黑膠唱片 LP）']);
+      await listed('rotten_blues', ['【歐版黑膠】Coldplay《Parachutes》', 'Queen - Parachutes LP']);
+
+      const album = (await albumOf(member, cosmic.id)).body as CatalogAlbum;
+
+      expect(catalogAlbumSchema.parse(album)).toEqual(album);
+      expect(album).toMatchObject({ artist: 'Coldplay', title: 'Parachutes', productId: null });
+      expect(suppliersOf(album)).toEqual(['cosmic', 'rotten_blues', 'tht']);
+    });
+
+    it('new vinyl, unless the listing is used or not vinyl', async () => {
+      const member = await createUser('customer');
+      const [lp, used, cd] = await listed('tht', [
+        'Bill Evans - Waltz for Debby LP',
+        { title: 'Bill Evans - Waltz for Debby LP (二手)', isUsed: true },
+        { title: 'Bill Evans - Waltz for Debby CD', isVinyl: false },
+      ]);
+
+      const idsOf = async (id: string) =>
+        ((await albumOf(member, id)).body as CatalogAlbum).listings.map((each) => each.id).sort();
+
+      expect(await idsOf(lp.id)).toEqual([lp.id]);
+      expect(await idsOf(used.id)).toEqual([lp.id, used.id].sort());
+      expect(await idsOf(cd.id)).toEqual([lp.id, cd.id].sort());
+    });
+
+    it('a listing the admin split out is its album alone', async () => {
+      const member = await createUser('customer');
+      const [tht] = await listed('tht', ['Coldplay - Parachutes LP']);
+      const [reissue] = await listed('cosmic', ['Coldplay - Parachutes（黑膠唱片 LP）']);
+      await prisma.albumSplit.create({
+        data: { supplier: 'cosmic', externalId: reissue.externalId },
+      });
+
+      const split = (await albumOf(member, reissue.id)).body as CatalogAlbum;
+      const rest = (await albumOf(member, tht.id)).body as CatalogAlbum;
+
+      expect(split.listings.map((each) => each.id)).toEqual([reissue.id]);
+      expect(split.listings[0].split).toBe(true);
+      expect(rest.listings.map((each) => each.id)).toEqual([tht.id]);
+    });
+
+    it('names the record when the album is tracked', async () => {
+      const member = await createUser('customer');
+      const [tht] = await listed('tht', ['Coldplay - Parachutes LP']);
+      const [cosmic] = await listed('cosmic', ['Coldplay - Parachutes（黑膠唱片 LP）']);
+      const artist = await prisma.artist.create({ data: { name: 'Coldplay' } });
+      const product = await prisma.product.create({
+        data: {
+          title: 'Parachutes',
+          artistId: artist.id,
+          offers: {
+            create: {
+              supplier: 'tht',
+              externalId: tht.externalId,
+              url: tht.url,
+              sourceTitle: tht.title,
+              priceCents: 100_000,
+              availability: 'in_stock',
+              lastCheckedAt: new Date(),
+            },
+          },
+        },
+      });
+
+      expect((await albumOf(member, cosmic.id)).body).toMatchObject({ productId: product.id });
+    });
+
+    it('a listing whose title the query wouldn’t find is still in its album', async () => {
+      // A title naming no artist searches as itself; the listing is read
+      // first whatever it scores.
+      const member = await createUser('customer');
+      const [odd] = await listed('tht', ['!!!']);
+
+      expect(((await albumOf(member, odd.id)).body as CatalogAlbum).listings[0].id).toBe(odd.id);
+    });
+
+    it.each([
+      ['a listing the shop delisted', async () => (await listed('tht', ['X - Y LP']))[0].id],
+      ['an id that isn’t one', () => Promise.resolve('not-an-id')],
+    ])('404 for %s', async (_case, idOf) => {
+      const member = await createUser('customer');
+      const id = await idOf();
+      await prisma.catalogEntry.deleteMany();
+
+      await albumOf(member, id, 404);
+    });
+  });
 });

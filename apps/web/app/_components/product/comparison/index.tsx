@@ -1,11 +1,10 @@
 'use client';
 
-import { Badge, Box, Flex, HStack, Heading, Link, Stack, Text } from '@chakra-ui/react';
+import { Badge, Box, Flex, HStack, Heading, Stack, Text } from '@chakra-ui/react';
 import type { Offer, ProductWithOffers } from '@vinyl-order/shared';
-import NextLink from 'next/link';
 
+import ArtistLink from '@/components/catalog-album/artist-link';
 import Cover from '@/components/ui/cover';
-import { catalogSearchHref } from '@/lib/utils/catalog-search';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useWatches } from '@/services/queries/watches/useWatches';
 
@@ -48,25 +47,7 @@ export default function Comparison({ product }: { product: ProductWithOffers }) 
       <Flex direction={{ base: 'column', sm: 'row' }} gap={{ base: '5', md: '8' }} align="start">
         <Cover src={product.imageUrl} size={{ base: '40', md: '56' }} px={224} radius="card" />
         <Stack gap="2" minW="0">
-          {/* The artist's other albums, as a search for their name finds them. */}
-          <Link
-            asChild
-            alignSelf="start"
-            fontSize={{ base: 'lg', md: 'xl' }}
-            color="fg.muted"
-            _hover={{ color: 'fg' }}
-          >
-            <NextLink
-              href={catalogSearchHref({
-                q: product.artist.name,
-                supplier: undefined,
-                used: false,
-                nonVinyl: false,
-              })}
-            >
-              {product.artist.name}
-            </NextLink>
-          </Link>
+          <ArtistLink name={product.artist.name} />
           <Heading as="h1" textStyle="display" fontSize={{ base: '3xl', md: '5xl' }}>
             {product.title}
           </Heading>

@@ -175,6 +175,19 @@ export const readListingTitle = (raw: string, today: string): ListingTitle => {
   };
 };
 
+/**
+ * What to search to find a listing's album: the artist and album its title
+ * names, without the shop's editions and formats; the whole title when it
+ * names neither.
+ *
+ * @param raw - the title as the shop wrote it
+ * @param today - `YYYY-MM-DD` in Taipei, as readListingTitle takes it
+ */
+export const albumQueryOf = (raw: string, today: string): string => {
+  const read = readListingTitle(raw, today);
+  return [read.artist, read.title].filter(Boolean).join(' ') || raw;
+};
+
 /** The format a note or tag names: `黑膠唱片 2LP` → `2LP`, `日版CD` → `CD`. */
 const formatNamed = (text: string): string | null => {
   const sized = /(\d?)\s?(LP|CD|EP)\b/i.exec(text);

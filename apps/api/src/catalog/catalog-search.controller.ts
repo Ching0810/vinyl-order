@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards, UsePipes } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards, UsePipes } from '@nestjs/common';
 import type { CatalogAlbum, PublicUser } from '@vinyl-order/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
 
@@ -24,5 +24,14 @@ export class CatalogSearchController {
     @Query() query: CatalogSearchQueryDto,
   ): Promise<CatalogAlbum[]> {
     return this.catalog.search(query, user.id);
+  }
+
+  /** GET /catalog/albums/:catalogEntryId — the album a listing is in, for its page; 404 once delisted. */
+  @Get('albums/:catalogEntryId')
+  album(
+    @CurrentUser() user: PublicUser,
+    @Param('catalogEntryId') catalogEntryId: string,
+  ): Promise<CatalogAlbum> {
+    return this.catalog.album(catalogEntryId, user.id);
   }
 }
