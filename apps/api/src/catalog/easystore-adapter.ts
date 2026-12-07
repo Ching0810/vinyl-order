@@ -68,17 +68,33 @@ const PER_FILE = 300;
 /** Where a walk without the index stops whatever happens: ~60 000 products. */
 const MAX_FILES = 200;
 
-/** The page's JSON-LD Product: name, price and availability. */
-const productLd = z.object({
-  '@type': z.literal('Product'),
+const offerLd = z.object({
+  price: z.coerce.number().nonnegative(),
+  priceCurrency: z.string().length(3),
+  availability: z.string().startsWith(SCHEMA_ORG),
+});
+
+const productFields = {
   name: z.string().min(1),
   image: z.union([z.string(), z.array(z.string())]).optional(),
-  offers: z.object({
-    price: z.coerce.number().nonnegative(),
-    priceCurrency: z.string().length(3),
-    availability: z.string().startsWith(SCHEMA_ORG),
-  }),
-});
+};
+
+/**
+ * The page's JSON-LD Product: name, price and availability. A product sold
+ * in more than one option (Cosmic's 預購 and 現貨 of one record, 2026-12-07)
+ * is a ProductGroup instead, its offers on its variants: it's read with the
+ * first variant's offer, the option the page opens on.
+ */
+const productLd = z.union([
+  z.object({ '@type': z.literal('Product'), ...productFields, offers: offerLd }),
+  z
+    .object({
+      '@type': z.literal('ProductGroup'),
+      ...productFields,
+      hasVariant: z.tuple([z.object({ offers: offerLd })], z.object({ offers: offerLd })),
+    })
+    .transform(({ hasVariant: [first], ...group }) => ({ ...group, offers: first.offers })),
+]);
 
 /** The page's `variants = [...]`: stock, barcode and what can be bought. */
 const variants = z
