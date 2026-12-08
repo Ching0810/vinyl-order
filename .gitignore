@@ -54,6 +54,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# load test results (loadtest/README.md)
-loadtest/results/

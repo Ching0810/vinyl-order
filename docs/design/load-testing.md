@@ -158,6 +158,10 @@ labelled so results can be split by it:
   the capacity; the target is met if it comes after 10 users. Steady runs
   rather than one ramp: k6's summary covers a whole run, so each level's
   p95 needs a run of its own.
+- **A warm-up before them**, a run of its own that records nothing: the
+  API's first requests after boot are far slower than the rest (one user
+  waited a median of 869 ms straight after boot, five users 142 ms in the
+  run after), so measuring without it puts the start-up into the baseline.
 - No soak test: nothing here accumulates over hours.
 
 k6 thresholds encode §3's targets, so a run **fails** when it misses them,

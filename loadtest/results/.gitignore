@@ -1,0 +1,4 @@
+# Each run's summary (loadtest/README.md): kept here to compare runs, not
+# committed. The folder itself is, since k6 won't create it.
+*
+!.gitignore
