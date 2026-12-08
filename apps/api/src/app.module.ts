@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConditionalModule, ConfigModule } from '@nestjs/config';
+import { ConditionalModule, ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -8,6 +8,7 @@ import { MockPayModule } from '@vinyl-order/mockpay';
 import { AuthModule } from './auth/auth.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogModule } from './catalog/catalog.module';
+import { rateLimitOptions } from './common/rate-limit';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -33,15 +34,11 @@ const NODE_ENV = process.env.NODE_ENV ?? 'development';
       // Fail fast at boot on missing/invalid env vars.
       validate: validateEnv,
     }),
-    // Global rate limit: 100 requests / 60s per client IP. ttl is in ms.
-    // In-memory store (per instance) — swap to a Redis store
-    // (@nest-lab/throttler-storage-redis) once running >1 instance.
-    ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60_000, limit: 100 }],
-      // Every e2e request comes from the same address, so the limit would start
-      // rejecting them for reasons unrelated to what a test is asserting — the
-      // concurrent-checkout spec alone fires dozens of requests at once.
-      skipIf: () => NODE_ENV === 'test',
+    // Global rate limit per client IP, RATE_LIMIT_PER_MINUTE (default 100).
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        rateLimitOptions(config.getOrThrow<number>('RATE_LIMIT_PER_MINUTE'), NODE_ENV),
     }),
     // Runs @Cron jobs such as the order expiry sweep. Left out under test: a
     // sweep firing mid-test would cancel orders a test is still racing on, so

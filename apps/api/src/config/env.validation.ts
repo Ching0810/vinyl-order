@@ -1,6 +1,8 @@
 import { supplierSchema } from '@vinyl-order/shared';
 import { z } from 'zod';
 
+import { DEFAULT_RATE_LIMIT_PER_MINUTE } from '../common/rate-limit';
+
 /**
  * Every environment variable the API depends on, in one place. Validated once
  * at boot (see ConfigModule.forRoot in AppModule) so a missing/invalid var
@@ -36,6 +38,16 @@ const envSchema = z.object({
     .int()
     .min(0)
     .default(0),
+
+  // Requests a minute each client may make: the global rate limit. Raised
+  // for a load test (docs/design/load-testing.md §6.2), never switched off —
+  // a positive whole number, so 0, "false" or an empty value stops the boot
+  // instead of quietly removing the limit.
+  RATE_LIMIT_PER_MINUTE: z.coerce
+    .number({ error: 'RATE_LIMIT_PER_MINUTE must be a number of requests' })
+    .int()
+    .positive()
+    .default(DEFAULT_RATE_LIMIT_PER_MINUTE),
 
   // Image storage. Dev writes to a local folder served at /uploads; prod will
   // use 'gcs'. PUBLIC_API_URL builds the absolute URL stored on Product.imageUrl.

@@ -57,7 +57,7 @@ Facts from the code, which shape the design:
   everyone who searches the same words.
 - **The album page** (`GET /catalog/albums/:id`) is one more query to read
   the listing, then the same path with one album kept.
-- **The data:** about 32 000 listings across four shops locally, the same
+- **The data:** about 41 000 listings across four shops locally, the same
   catalog that was copied to Neon (deploy.md §9). Few offers so far (29
   locally): most listings belong to no record yet.
 - **The rate limit is 100 requests a minute per IP**, hard-coded in
@@ -152,10 +152,12 @@ labelled so results can be split by it:
 ### 5.2 The runs
 
 - **Baseline, one user:** latency with nothing competing — the floor.
-- **Ramp:** 1 → 20 users over a few minutes. Throughput rises with users
-  until the CPU is full; after that each new user only adds waiting, and
-  p95 bends upward. That bend — the knee — is the capacity; the target is
-  met if it comes after 10 users.
+- **Concurrency:** one steady run each at 5, 10, 15 and 20 users.
+  Throughput rises with users until the CPU is full; after that each new
+  user only adds waiting, and p95 bends upward. That bend — the knee — is
+  the capacity; the target is met if it comes after 10 users. Steady runs
+  rather than one ramp: k6's summary covers a whole run, so each level's
+  p95 needs a run of its own.
 - No soak test: nothing here accumulates over hours.
 
 k6 thresholds encode §3's targets, so a run **fails** when it misses them,
@@ -199,9 +201,11 @@ mistake.
 - `loadtest/` at the repo root: the k6 script, `queries.json`, and a README
   saying how to run each run of §5.2.
 - A `loadtest` Compose profile: the `prod` profile's API with `cpus: 0.1`,
-  `mem_limit: 512m` and the raised limit.
-- k6 itself is installed by hand (`brew install k6`), not added to the
-  repo's dependencies: it is a Go binary, not an npm package.
+  `mem_limit: 512m` and the raised limit, and k6 itself.
+- k6 runs from its Docker image, pinned in `docker-compose.yml`, not
+  installed: it is a Go binary, not an npm package, so pnpm can't hold it,
+  and a global install would let each machine run its own version. In
+  Compose it also reaches the API by name on the same network.
 
 ## 7. Finding the bottleneck
 
