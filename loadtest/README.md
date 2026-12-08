@@ -29,6 +29,21 @@ docker compose --profile loadtest up --build -d api-loadtest
 until curl -sf http://localhost:3003/health; do sleep 2; done
 ```
 
+**Warm up — always, after the API starts.** Its first requests are much
+slower than the rest: measured, one user straight after boot waited a median
+869 ms — six times what five users waited in the run after it — and one
+search took 55 seconds. A short run that records nothing gets that out of
+the way:
+
+```bash
+docker compose --profile loadtest run --rm k6 run \
+  -e VUS=5 -e DURATION=30s --no-thresholds --summary-mode=disabled search.js
+```
+
+It is a run of its own, not a stage of the measured one, so every number a
+measured run reports — the requests a second included — is about measured
+traffic only.
+
 **Baseline — one user, two minutes:**
 
 ```bash
@@ -65,9 +80,12 @@ docker compose --profile loadtest rm --stop --force api-loadtest
   serializing the answer and the network.
 - `search_*` — the wait by query shape (`queries.json`'s labels): broad
   words and the artist filter are expected to cost most.
+- `http_reqs` — its rate is the throughput, requests answered a second. It
+  rises with users until the CPU is full, then stays put while the wait
+  grows: that level is the capacity.
 
-`results/` keeps each run's JSON summary for comparing runs; it isn't
-committed.
+`results/` keeps each run's JSON summary for comparing runs. The folder is
+in the repo so k6 can write to it; what it holds isn't committed.
 
 ## Notes
 
