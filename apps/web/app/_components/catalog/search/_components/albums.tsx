@@ -4,8 +4,8 @@ import { Stack } from '@chakra-ui/react';
 import type { CatalogAlbum, CatalogAlbumListing } from '@vinyl-order/shared';
 import { useRef, useState } from 'react';
 
-import ArtistDialog from '@/components/catalog-album/artist-dialog';
-import UntrackableNote from '@/components/catalog-album/untrackable-note';
+import ArtistDialog from '@/components/catalog/artist-dialog';
+import UntrackableNote from '@/components/catalog/untrackable-note';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Paginator from '@/components/ui/paginator';
 import { useAlbumTrack } from '@/hooks/useAlbumTrack';

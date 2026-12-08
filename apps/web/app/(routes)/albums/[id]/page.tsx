@@ -3,7 +3,7 @@
 import { Container } from '@chakra-ui/react';
 import { useParams } from 'next/navigation';
 
-import CatalogAlbumPage from '@/components/catalog-album';
+import CatalogAlbumPage from '@/components/catalog/album';
 import PageShell from '@/components/layout/page-shell';
 
 /** `/albums/[id]` — an album nobody tracks yet, opened from one of its listings. */

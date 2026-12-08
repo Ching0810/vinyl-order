@@ -4,7 +4,7 @@ import { Accordion, Stack, Text } from '@chakra-ui/react';
 import type { CatalogAlbum, CatalogAlbumListing } from '@vinyl-order/shared';
 import { useState } from 'react';
 
-import ListingRow, { type Correction } from '@/components/catalog-album/listing-row';
+import ListingRow, { type Correction } from '@/components/catalog/listing-row';
 import { ChevronDownIcon } from '@/components/ui/icons';
 import { featuredListingOf } from '@/lib/utils/catalog-search';
 
