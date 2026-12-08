@@ -3,9 +3,9 @@
 import { Button, HStack, IconButton, Link, Stack, Text } from '@chakra-ui/react';
 import { type CartItem, isBuyable } from '@vinyl-order/shared';
 
-import SupplierBadge from '@/components/supplier-order/supplier-badge';
 import Cover from '@/components/ui/cover';
 import { CloseIcon } from '@/components/ui/icons';
+import SupplierBadge from '@/components/ui/supplier-badge';
 import { formatPrice } from '@/lib/utils/currency';
 import { formatTimeAgo } from '@/lib/utils/date';
 

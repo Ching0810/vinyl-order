@@ -3,7 +3,7 @@
 import { Badge, Box, Flex, HStack, Heading, Stack, Text } from '@chakra-ui/react';
 import type { Offer, ProductWithOffers } from '@vinyl-order/shared';
 
-import ArtistLink from '@/components/catalog-album/artist-link';
+import ArtistLink from '@/components/ui/artist-link';
 import Cover from '@/components/ui/cover';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useWatches } from '@/services/queries/watches/useWatches';

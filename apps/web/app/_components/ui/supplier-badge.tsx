@@ -4,10 +4,10 @@ import type { Supplier } from '@vinyl-order/shared';
 import { SUPPLIER_LABEL } from '@/lib/utils/supplier-order';
 
 /**
- * The shop an order was placed at, as a quiet white pill beside its number:
- * the number is the order's name, the shop where it lives.
+ * A shop, as a quiet white pill: beside a supplier order's number, the shop
+ * where it lives; beside a listing, an offer or a cart line, where it sells.
  *
- * @param supplier - the order's shop
+ * @param supplier - the shop
  */
 export default function SupplierBadge({ supplier }: { supplier: Supplier }) {
   return (

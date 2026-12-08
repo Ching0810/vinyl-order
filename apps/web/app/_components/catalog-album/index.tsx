@@ -6,6 +6,7 @@ import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import ArtistLink from '@/components/ui/artist-link';
 import Cover from '@/components/ui/cover';
 import EmptyState from '@/components/ui/empty-state';
 import { useAlbumTrack } from '@/hooks/useAlbumTrack';
@@ -14,7 +15,6 @@ import { useMe } from '@/services/queries/auth/useMe';
 import { useCatalogAlbum } from '@/services/queries/catalog/useCatalogAlbum';
 
 import ArtistDialog from './artist-dialog';
-import ArtistLink from './artist-link';
 import ListingRow from './listing-row';
 import UntrackableNote from './untrackable-note';
 
