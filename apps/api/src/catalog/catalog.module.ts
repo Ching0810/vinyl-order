@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Supplier } from '@vinyl-order/shared';
 
+import { markArrival } from '../common/server-timing';
 import {
   createSupplierAdapters,
   SUPPLIER_ADAPTERS,
@@ -60,4 +61,9 @@ import { WatchesService } from './watches.service';
     },
   ],
 })
-export class CatalogModule {}
+export class CatalogModule implements NestModule {
+  /** Search's `Server-Timing` starts at arrival, so it can show the guards' share. */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(markArrival).forRoutes(CatalogSearchController);
+  }
+}

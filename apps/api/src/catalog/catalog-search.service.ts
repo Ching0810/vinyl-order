@@ -6,6 +6,7 @@ import type {
   CatalogSearchQuery,
 } from '@vinyl-order/shared';
 
+import type { ServerTiming } from '../common/server-timing';
 import { Prisma } from '../generated/prisma/client';
 import type { Availability } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
@@ -68,18 +69,31 @@ export class CatalogSearchService {
   /**
    * @param query - the words and filters
    * @param userId - who is searching, for which listings they track
+   * @param timing - where the time goes, phase by phase
    */
-  async search(query: CatalogSearchQuery, userId: string): Promise<CatalogAlbum[]> {
+  async search(
+    query: CatalogSearchQuery,
+    userId: string,
+    timing: ServerTiming,
+  ): Promise<CatalogAlbum[]> {
     if (!query.artist) {
-      return this.albumsOf(await this.listings(query), ALBUMS, userId, query.availability);
+      const found = await timing.measure('listings', () => this.listings(query));
+      return this.albumsOf(found, ALBUMS, userId, timing, query.availability);
     }
-    const names = await this.namesOf(query.artist);
+    const { artist } = query;
+    const names = await timing.measure('aliases', () => this.namesOf(artist));
     const today = taipeiToday();
-    const found = await this.listings(query, { artistNames: names.written });
-    const theirs = found.filter((row) =>
-      artistNamesIn(readListingTitle(row.title, today)).some((name) => names.normalized.has(name)),
+    const found = await timing.measure('listings', () =>
+      this.listings(query, { artistNames: names.written }),
     );
-    return this.albumsOf(theirs, ALBUMS, userId, query.availability);
+    const theirs = await timing.measure('artists', () =>
+      found.filter((row) =>
+        artistNamesIn(readListingTitle(row.title, today)).some((name) =>
+          names.normalized.has(name),
+        ),
+      ),
+    );
+    return this.albumsOf(theirs, ALBUMS, userId, timing, query.availability);
   }
 
   /**
@@ -111,13 +125,16 @@ export class CatalogSearchService {
    *
    * @param catalogEntryId - the listing
    * @param userId - who is asking, for which listings they track
+   * @param timing - where the time goes, phase by phase
    * @throws 404 - no such listing: never one, or the shop delisted it (§7.2)
    */
-  async album(catalogEntryId: string, userId: string): Promise<CatalogAlbum> {
-    const entry = await this.prisma.catalogEntry.findUnique({
-      where: { id: catalogEntryId },
-      select: { id: true, title: true, isVinyl: true, isUsed: true },
-    });
+  async album(catalogEntryId: string, userId: string, timing: ServerTiming): Promise<CatalogAlbum> {
+    const entry = await timing.measure('entry', () =>
+      this.prisma.catalogEntry.findUnique({
+        where: { id: catalogEntryId },
+        select: { id: true, title: true, isVinyl: true, isUsed: true },
+      }),
+    );
     if (!entry) throw new NotFoundException('Catalog entry not found');
     const query = {
       q: albumQueryOf(entry.title, taipeiToday()),
@@ -125,7 +142,8 @@ export class CatalogSearchService {
       used: entry.isUsed,
       nonVinyl: !entry.isVinyl,
     };
-    const [album] = await this.albumsOf(await this.listings(query, { first: entry.id }), 1, userId);
+    const found = await timing.measure('listings', () => this.listings(query, { first: entry.id }));
+    const [album] = await this.albumsOf(found, 1, userId, timing);
     return album;
   }
 
@@ -140,29 +158,32 @@ export class CatalogSearchService {
    *
    * @param found - best first; albums keep that order, by their best listing
    * @param count - albums kept, the first
+   * @param timing - where the time goes, phase by phase
    * @param availability - only the listings of this availability; any without
    */
   private async albumsOf(
     found: CatalogRow[],
     count: number,
     userId: string,
+    timing: ServerTiming,
     availability?: Availability,
   ): Promise<CatalogAlbum[]> {
     const today = taipeiToday();
-    const offerFor = await this.offersOf(found, userId);
-    const walkedAt = new Map(
-      (await this.prisma.catalogStockRun.findMany()).map((run) => [run.supplier, run.finishedAt]),
-    );
-    const read = found.map((row): StockedRow => ({
-      ...row,
-      stock: stockOf(row, offerFor(row), walkedAt.get(row.supplier), today),
-    }));
-    const kept = availability
-      ? read.filter((row) => row.stock.availability === availability)
-      : read;
+    const offerFor = await timing.measure('offers', () => this.offersOf(found, userId));
+    const runs = await timing.measure('walks', () => this.prisma.catalogStockRun.findMany());
+    const walkedAt = new Map(runs.map((run) => [run.supplier, run.finishedAt]));
+    const kept = await timing.measure('stock', () => {
+      const read = found.map((row): StockedRow => ({
+        ...row,
+        stock: stockOf(row, offerFor(row), walkedAt.get(row.supplier), today),
+      }));
+      return availability ? read.filter((row) => row.stock.availability === availability) : read;
+    });
 
-    const isSplit = await splitsAmong(this.prisma, kept);
-    const groups = groupIntoAlbums<StockedRow>(kept, today, isSplit).slice(0, count);
+    const isSplit = await timing.measure('splits', () => splitsAmong(this.prisma, kept));
+    const groups = await timing.measure('group', () =>
+      groupIntoAlbums<StockedRow>(kept, today, isSplit).slice(0, count),
+    );
 
     return groups.map((group) => ({
       key: group.listings[0].id,
