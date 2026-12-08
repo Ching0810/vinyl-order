@@ -831,4 +831,61 @@ describe('Catalog search (e2e)', () => {
       await albumOf(member, id, 404);
     });
   });
+
+  /** Each answer says where its time went (load-testing.md §6.1). */
+  describe('Server-Timing', () => {
+    /** The header's phases, in order, each with a duration in ms. */
+    const phasesOf = (header: string | undefined) =>
+      (header ?? '').split(', ').map((entry) => {
+        const match = /^([a-z]+);dur=(\d+\.\d)$/.exec(entry);
+        if (!match) throw new Error(`not a phase: ${entry}`);
+        return match[1];
+      });
+
+    it('search: every phase, from arrival to the albums', async () => {
+      const member = await createUser('customer');
+      await listed('tht', ['Coldplay - Parachutes LP']);
+
+      const response = await request(app.getHttpServer())
+        .get('/catalog/search')
+        .query({ q: 'parachutes', artist: 'Coldplay' })
+        .set({ Authorization: `Bearer ${member}` })
+        .expect(200);
+
+      expect(phasesOf(response.headers['server-timing'])).toEqual([
+        'auth',
+        'aliases',
+        'listings',
+        'artists',
+        'offers',
+        'walks',
+        'stock',
+        'splits',
+        'group',
+        'total',
+      ]);
+    });
+
+    it('the album page: its listing read first, then search’s phases', async () => {
+      const member = await createUser('customer');
+      const [tht] = await listed('tht', ['Coldplay - Parachutes LP']);
+
+      const response = await request(app.getHttpServer())
+        .get(`/catalog/albums/${tht.id}`)
+        .set({ Authorization: `Bearer ${member}` })
+        .expect(200);
+
+      expect(phasesOf(response.headers['server-timing'])).toEqual([
+        'auth',
+        'entry',
+        'listings',
+        'offers',
+        'walks',
+        'stock',
+        'splits',
+        'group',
+        'total',
+      ]);
+    });
+  });
 });
