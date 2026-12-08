@@ -1,5 +1,3 @@
-'use client';
-
 import { Badge, HStack, Link, Stack, Text, chakra } from '@chakra-ui/react';
 import { type Offer, isBuyable } from '@vinyl-order/shared';
 

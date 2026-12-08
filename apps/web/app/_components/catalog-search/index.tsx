@@ -1,5 +1,3 @@
-'use client';
-
 import { Container } from '@chakra-ui/react';
 
 import SectionHeading from '@/components/ui/section-heading';

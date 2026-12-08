@@ -1,5 +1,3 @@
-'use client';
-
 import { Button, Clipboard, HStack, Stack, Text } from '@chakra-ui/react';
 import type { SupplierOrder } from '@vinyl-order/shared';
 
