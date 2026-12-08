@@ -38,7 +38,7 @@ services:
       - '3002:3001'
     # Configuration from the environment, as on the platform; the image holds
     # none. The secrets are throwaway values for this machine only.
-    environment:
+    environment: &prod-api-env
       NODE_ENV: production
       # The Compose network's name for the database, not localhost: inside
       # the container, localhost is the container itself.
@@ -50,6 +50,44 @@ services:
       MOCKPAY_WEBHOOK_SECRET: local-prod-profile-only-0123456789abcdef
       # Image URLs stored on uploads point at this API's published port.
       PUBLIC_API_URL: http://localhost:3002
+
+  # The same image sized like Render's free plan, for the load test
+  # (docs/design/load-testing.md §4, §6.3): a tenth of a CPU and 512 MB — on a
+  # whole laptop core, CPU-bound code looks ten times faster than it is there.
+  # The rate limit is raised, or one machine's virtual users would share 100
+  # requests a minute. loadtest/README.md has the commands.
+  api-loadtest:
+    profiles: [loadtest]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: vinyl-api-loadtest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 0.1
+    mem_limit: 512m
+    # Published only to look at it by hand; k6 reaches it on Compose's network.
+    ports:
+      - '3003:3001'
+    environment:
+      <<: *prod-api-env
+      PUBLIC_API_URL: http://localhost:3003
+      RATE_LIMIT_PER_MINUTE: '1000000'
+
+  # k6, the load tester, pinned so every run uses the same version: a Go
+  # binary, not an npm package, so it runs from its image instead of being
+  # installed.
+  k6:
+    profiles: [loadtest]
+    image: grafana/k6:2.4.0
+    depends_on:
+      - api-loadtest
+    working_dir: /loadtest
+    volumes:
+      - ./loadtest:/loadtest
+    environment:
+      BASE_URL: http://api-loadtest:3001
 
 volumes:
   vinyl-pgdata:
