@@ -5,8 +5,8 @@ import { type CatalogAlbumListing, isBuyable } from '@vinyl-order/shared';
 import NextLink from 'next/link';
 
 import AddToCart from '@/components/cart/add-to-cart';
-import SupplierBadge from '@/components/supplier-order/supplier-badge';
 import Cover from '@/components/ui/cover';
+import SupplierBadge from '@/components/ui/supplier-badge';
 import { AVAILABILITY_BADGE } from '@/lib/utils/catalog-search';
 import { formatPrice } from '@/lib/utils/currency';
 import { formatTimeAgo } from '@/lib/utils/date';

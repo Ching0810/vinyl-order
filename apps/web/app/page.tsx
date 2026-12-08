@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
-import CatalogSearch from '@/components/catalog-search';
+import CatalogSearch from '@/components/catalog/search';
 import PageShell from '@/components/layout/page-shell';
 import { toCatalogPage, toCatalogSearchState } from '@/lib/utils/catalog-search';
 

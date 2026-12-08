@@ -3,8 +3,8 @@
 import { Button, SimpleGrid, Text } from '@chakra-ui/react';
 import NextLink from 'next/link';
 
-import GridSkeleton from '@/components/product/grid-skeleton';
 import EmptyState from '@/components/ui/empty-state';
+import GridSkeleton from '@/components/ui/grid-skeleton';
 import RecordTile from '@/components/ui/record-tile';
 import SectionHeading from '@/components/ui/section-heading';
 import { AVAILABILITY_BADGE } from '@/lib/utils/catalog-search';

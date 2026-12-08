@@ -6,17 +6,16 @@ import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import ArtistDialog from '@/components/catalog/artist-dialog';
+import ListingRow from '@/components/catalog/listing-row';
+import UntrackableNote from '@/components/catalog/untrackable-note';
+import ArtistLink from '@/components/ui/artist-link';
 import Cover from '@/components/ui/cover';
 import EmptyState from '@/components/ui/empty-state';
 import { useAlbumTrack } from '@/hooks/useAlbumTrack';
 import { HttpError } from '@/lib/core/http';
 import { useMe } from '@/services/queries/auth/useMe';
 import { useCatalogAlbum } from '@/services/queries/catalog/useCatalogAlbum';
-
-import ArtistDialog from './artist-dialog';
-import ArtistLink from './artist-link';
-import ListingRow from './listing-row';
-import UntrackableNote from './untrackable-note';
 
 const BackToSearch = () => (
   <Button asChild colorPalette="brand" borderRadius="full">

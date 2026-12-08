@@ -1,8 +1,8 @@
 import { Badge, HStack, Link, Stack, Text, chakra } from '@chakra-ui/react';
 import { type Offer, isBuyable } from '@vinyl-order/shared';
 
-import SupplierBadge from '@/components/supplier-order/supplier-badge';
 import Cover from '@/components/ui/cover';
+import SupplierBadge from '@/components/ui/supplier-badge';
 import { AVAILABILITY_BADGE } from '@/lib/utils/catalog-search';
 import { formatPrice } from '@/lib/utils/currency';
 import { formatDay, formatTimeAgo } from '@/lib/utils/date';

@@ -4,9 +4,9 @@ import NextLink from 'next/link';
 
 import SupplierOrderActions from '@/components/supplier-order/actions';
 import SupplierOrderStatusBadge from '@/components/supplier-order/status-badge';
-import SupplierBadge from '@/components/supplier-order/supplier-badge';
 import UnpaidBadge from '@/components/supplier-order/unpaid-badge';
 import Cover from '@/components/ui/cover';
+import SupplierBadge from '@/components/ui/supplier-badge';
 import { formatPrice } from '@/lib/utils/currency';
 import { formatDay } from '@/lib/utils/date';
 import { isUnpaid } from '@/lib/utils/supplier-order';
