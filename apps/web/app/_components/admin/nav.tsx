@@ -9,9 +9,8 @@ const LINKS = [{ href: '/admin/products', label: 'Products' }];
 /**
  * Sub-navigation for the admin area, sitting under the storefront header.
  *
- * Replaces the ad-hoc "Back" / "Store" buttons that each admin page used to
- * carry: a consistent bar means the same destinations sit in the same place on
- * every screen, and the current section is always marked.
+ * One bar for every admin screen, so the same destinations sit in the same
+ * place everywhere and the current section is always marked.
  */
 export default function AdminNav() {
   const pathname = usePathname();

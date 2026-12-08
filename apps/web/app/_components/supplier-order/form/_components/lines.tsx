@@ -11,10 +11,9 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { type SupplierOrderFormValues, blankLine } from '@/components/supplier-order/form/values';
 import Cover from '@/components/ui/cover';
 import { CloseIcon } from '@/components/ui/icons';
-
-import { type SupplierOrderFormValues, blankLine } from '../values';
 
 type LineErrors = NonNullable<FieldErrors<SupplierOrderFormValues>['items']>[number];
 

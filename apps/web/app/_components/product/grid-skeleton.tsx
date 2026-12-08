@@ -1,5 +1,3 @@
-'use client';
-
 import { SimpleGrid, Skeleton, Stack } from '@chakra-ui/react';
 /**
  * Placeholder tiles shown while the catalogue loads.

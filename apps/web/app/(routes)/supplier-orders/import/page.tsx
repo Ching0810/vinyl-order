@@ -1,5 +1,3 @@
-'use client';
-
 import { Container } from '@chakra-ui/react';
 
 import PageShell from '@/components/layout/page-shell';

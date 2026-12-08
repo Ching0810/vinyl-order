@@ -12,5 +12,5 @@ export const productQueryKey = (id: string) => [...productsQueryKey, id] as cons
 export const useProduct = (id: string) =>
   useQuery({
     queryKey: productQueryKey(id),
-    queryFn: () => getProduct(id),
+    queryFn: ({ signal }) => getProduct(id, { signal }),
   });

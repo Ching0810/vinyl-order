@@ -25,6 +25,6 @@ export const useCatalogSearch = (
 ) =>
   useQuery({
     queryKey: catalogSearchQueryKey(query),
-    queryFn: query && enabled ? () => searchCatalog(query) : skipToken,
+    queryFn: query && enabled ? ({ signal }) => searchCatalog(query, { signal }) : skipToken,
     placeholderData: keepPreviousData,
   });

@@ -19,7 +19,7 @@ export const useUnreadCount = () => {
 
   return useQuery({
     queryKey: unreadCountQueryKey,
-    queryFn: getUnreadCount,
+    queryFn: ({ signal }) => getUnreadCount({ signal }),
     enabled: Boolean(user),
   });
 };

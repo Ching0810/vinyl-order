@@ -1,12 +1,9 @@
-'use client';
-
 import { Field, Input, NativeSelect, SimpleGrid, Textarea } from '@chakra-ui/react';
 import { type Supplier, supplierSchema } from '@vinyl-order/shared';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 
+import type { SupplierOrderFormValues } from '@/components/supplier-order/form/values';
 import { SUPPLIER_LABEL } from '@/lib/utils/supplier-order';
-
-import type { SupplierOrderFormValues } from '../values';
 
 interface Props {
   register: UseFormRegister<SupplierOrderFormValues>;

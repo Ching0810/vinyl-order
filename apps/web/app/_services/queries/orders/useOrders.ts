@@ -25,7 +25,7 @@ export const useOrders = (args: PageArgs) => {
 
   return useQuery({
     queryKey: [...orderPagesQueryKey, args],
-    queryFn: () => getOrders(args),
+    queryFn: ({ signal }) => getOrders(args, { signal }),
     enabled: Boolean(user),
     placeholderData: keepPreviousData,
   });

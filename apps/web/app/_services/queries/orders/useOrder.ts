@@ -37,7 +37,7 @@ export const useOrder = (id: string) => {
 
   return useQuery({
     queryKey: orderQueryKey(id),
-    queryFn: () => getOrder(id),
+    queryFn: ({ signal }) => getOrder(id, { signal }),
     enabled: Boolean(user),
     retry: false,
     refetchInterval: (query) => refetchInterval(query.state.data),

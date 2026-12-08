@@ -1,6 +1,6 @@
 import type { Connection, PageArgs, Product } from '@vinyl-order/shared';
 
-import { http } from '@/lib/core/http';
+import { type ReadOptions, http } from '@/lib/core/http';
 
 /**
  * GET /products — cursor-paginated catalog (Relay connection).
@@ -9,5 +9,7 @@ import { http } from '@/lib/core/http';
  *
  * @param args - page window
  */
-export const getProducts = (args: PageArgs = {}): Promise<Connection<Product>> =>
-  http.get<Connection<Product>>('/products', args);
+export const getProducts = (
+  args: PageArgs = {},
+  { signal }: ReadOptions = {},
+): Promise<Connection<Product>> => http.get<Connection<Product>>('/products', args, { signal });

@@ -1,5 +1,3 @@
-'use client';
-
 import { Container } from '@chakra-ui/react';
 
 import CartView from '@/components/cart';

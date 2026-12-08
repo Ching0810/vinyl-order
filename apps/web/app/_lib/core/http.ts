@@ -34,6 +34,15 @@ export class HttpError extends Error {
 
 type QueryParams = Record<string, string | number | boolean | undefined>;
 
+/**
+ * Options for a read. `signal` is React Query's: it aborts a request whose
+ * answer nobody waits for any more — a search the next keystroke replaced,
+ * a page left before it loaded.
+ */
+export interface ReadOptions {
+  signal?: AbortSignal;
+}
+
 const request = async <T>(path: string, init: RequestInit): Promise<T> => {
   // For FormData (file uploads) the browser must set Content-Type itself so it
   // can add the multipart boundary — so we only force JSON for non-FormData bodies.
@@ -71,8 +80,8 @@ const toQueryString = (params: QueryParams): string => {
 };
 
 export const http = {
-  get<T>(path: string, params: QueryParams = {}): Promise<T> {
-    return request<T>(`${path}${toQueryString(params)}`, { method: 'GET' });
+  get<T>(path: string, params: QueryParams = {}, { signal }: ReadOptions = {}): Promise<T> {
+    return request<T>(`${path}${toQueryString(params)}`, { method: 'GET', signal });
   },
   /**
    * @param headers - extra headers for this call alone (e.g. Idempotency-Key)

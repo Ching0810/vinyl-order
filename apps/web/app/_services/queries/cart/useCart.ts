@@ -20,7 +20,7 @@ export const useCart = () => {
 
   return useQuery({
     queryKey: cartQueryKey,
-    queryFn: getCart,
+    queryFn: ({ signal }) => getCart({ signal }),
     enabled: Boolean(user),
   });
 };

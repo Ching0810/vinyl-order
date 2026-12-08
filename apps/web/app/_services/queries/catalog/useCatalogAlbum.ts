@@ -24,7 +24,7 @@ export const useCatalogAlbum = (catalogEntryId: string) => {
 
   return useQuery({
     queryKey: catalogAlbumQueryKey(catalogEntryId),
-    queryFn: () => getCatalogAlbum(catalogEntryId),
+    queryFn: ({ signal }) => getCatalogAlbum(catalogEntryId, { signal }),
     enabled: Boolean(user),
     retry: false,
   });

@@ -23,7 +23,7 @@ export const useSupplierOrderImportToken = () => {
 
   return useQuery({
     queryKey: supplierOrderImportTokenQueryKey,
-    queryFn: getSupplierOrderImportToken,
+    queryFn: ({ signal }) => getSupplierOrderImportToken({ signal }),
     enabled: Boolean(user),
   });
 };
