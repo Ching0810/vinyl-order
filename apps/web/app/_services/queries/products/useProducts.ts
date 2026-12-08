@@ -15,6 +15,6 @@ export const productsQueryKey = ['products'] as const;
 export const useProducts = (args: PageArgs) =>
   useQuery({
     queryKey: [...productsQueryKey, 'page', args],
-    queryFn: () => getProducts(args),
+    queryFn: ({ signal }) => getProducts(args, { signal }),
     placeholderData: keepPreviousData,
   });

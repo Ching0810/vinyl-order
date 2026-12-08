@@ -16,7 +16,7 @@ export const productOffersQueryKey = (productId: string) =>
 export const useProductOffers = (productId: string) =>
   useQuery({
     queryKey: productOffersQueryKey(productId),
-    queryFn: () => getProductOffers(productId),
+    queryFn: ({ signal }) => getProductOffers(productId, { signal }),
     retry: (failures, error) =>
       !(error instanceof HttpError && error.status === 404) && failures < 3,
   });

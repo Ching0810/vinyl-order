@@ -61,7 +61,7 @@ export const usePaymentResult = (orderId: string, paymentId: string) => {
 
   const query = useQuery({
     queryKey: paymentResultQueryKey(orderId, paymentId),
-    queryFn: () => getPaymentResult(orderId, paymentId),
+    queryFn: ({ signal }) => getPaymentResult(orderId, paymentId, { signal }),
     enabled: Boolean(user),
     retry: false,
     refetchInterval: (current) => (waiting(current.state.data) && !timedOut ? POLL_MS : false),

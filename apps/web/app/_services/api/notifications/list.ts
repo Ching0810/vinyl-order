@@ -1,6 +1,6 @@
 import type { Connection, Notification, PageArgs } from '@vinyl-order/shared';
 
-import { http } from '@/lib/core/http';
+import { type ReadOptions, http } from '@/lib/core/http';
 
 /**
  * GET /notifications — the signed-in user's price drops, newest first
@@ -8,5 +8,8 @@ import { http } from '@/lib/core/http';
  *
  * @param args - page window: `{ first, after }` forward, `{ last, before }` back
  */
-export const getNotifications = (args: PageArgs = {}): Promise<Connection<Notification>> =>
-  http.get<Connection<Notification>>('/notifications', args);
+export const getNotifications = (
+  args: PageArgs = {},
+  { signal }: ReadOptions = {},
+): Promise<Connection<Notification>> =>
+  http.get<Connection<Notification>>('/notifications', args, { signal });

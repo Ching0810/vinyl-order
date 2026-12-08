@@ -11,4 +11,8 @@ import { watchesQueryKey } from '@/services/queries/watches/useTrackListing';
  * @param enabled - false when no one is signed in: the list is theirs alone
  */
 export const useWatches = ({ enabled }: { enabled: boolean }) =>
-  useQuery({ queryKey: watchesQueryKey, queryFn: listWatches, enabled });
+  useQuery({
+    queryKey: watchesQueryKey,
+    queryFn: ({ signal }) => listWatches({ signal }),
+    enabled,
+  });

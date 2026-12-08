@@ -1,6 +1,6 @@
 import type { Connection, OrderSummary, PageArgs } from '@vinyl-order/shared';
 
-import { http } from '@/lib/core/http';
+import { type ReadOptions, http } from '@/lib/core/http';
 
 /**
  * GET /orders — the signed-in user's order history, newest first
@@ -8,5 +8,8 @@ import { http } from '@/lib/core/http';
  *
  * @param args - page window: `{ first, after }` forward, `{ last, before }` back
  */
-export const getOrders = (args: PageArgs = {}): Promise<Connection<OrderSummary>> =>
-  http.get<Connection<OrderSummary>>('/orders', args);
+export const getOrders = (
+  args: PageArgs = {},
+  { signal }: ReadOptions = {},
+): Promise<Connection<OrderSummary>> =>
+  http.get<Connection<OrderSummary>>('/orders', args, { signal });

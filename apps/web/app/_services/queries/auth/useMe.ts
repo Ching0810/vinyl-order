@@ -26,6 +26,6 @@ export const sessionQueryKey = ['session'] as const;
 export const useMe = () =>
   useQuery({
     queryKey: meQueryKey,
-    queryFn: getMe,
+    queryFn: ({ signal }) => getMe({ signal }),
     retry: false,
   });

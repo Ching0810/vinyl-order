@@ -23,7 +23,7 @@ export const useSupplierOrders = () => {
 
   return useQuery({
     queryKey: supplierOrdersQueryKey,
-    queryFn: getSupplierOrders,
+    queryFn: ({ signal }) => getSupplierOrders({ signal }),
     enabled: Boolean(user),
   });
 };

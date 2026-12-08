@@ -25,7 +25,7 @@ export const useNotifications = (args: PageArgs) => {
 
   return useQuery({
     queryKey: [...notificationPagesQueryKey, args],
-    queryFn: () => getNotifications(args),
+    queryFn: ({ signal }) => getNotifications(args, { signal }),
     enabled: Boolean(user),
     placeholderData: keepPreviousData,
   });
