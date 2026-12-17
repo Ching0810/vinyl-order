@@ -35,6 +35,7 @@ MAX_MINUTES=90
 # `<date> <attempts> started|done`, the day's runs so far. Outside the
 # worktree, which every run checks out anew.
 STATE_FILE="$HOME/Library/Application Support/vinyl-order/candlelight-sync.state"
+LOCK_FILE="$HOME/Library/Application Support/vinyl-order/candlelight-sync.lock"
 
 # One reading of the clock, so a run that crosses midnight is still the day
 # it started.
@@ -75,7 +76,6 @@ main() {
     # Counted before anything can fail: a run killed or stopped short reads
     # as a failed attempt, since it never writes done.
     attempts=$((attempts + 1))
-    mkdir -p "$(dirname "$STATE_FILE")"
     echo "$TODAY $attempts started" >"$STATE_FILE"
 
     # Over HTTPS: the repository is public, and a launchd job has no SSH
@@ -174,6 +174,17 @@ system_state=$(pmset -g systemstate)
 if [[ $system_state != *Graphics* ]]; then
   echo "== $(date '+%F %T') dark wake, skipped"
   exit 0
+fi
+
+# One run at a time: launchd starts no second run of its job, but a run by
+# hand isn't that job. The script runs again under lockf(1), which holds the
+# lock for it and, already locked, says so and exits 75. The kernel drops the
+# lock when the run ends, however it ends, so none is ever left stale. The
+# second pass reads the state again, now under the lock: a run that just
+# finished the day is seen.
+if [ -z "${CANDLELIGHT_SYNC_LOCKED:-}" ]; then
+  mkdir -p "$(dirname "$LOCK_FILE")"
+  CANDLELIGHT_SYNC_LOCKED=1 exec lockf -k -t 0 "$LOCK_FILE" /bin/bash "$0" "$@"
 fi
 
 trap 'finish $?' EXIT

@@ -807,10 +807,12 @@ nothing gets around the CDN's block.
   `set -e`. Nor can it trust a failed `.`: macOS's bash 3.2, sourcing a
   file that isn't there, ends with status 0, so nvm's script is checked
   first.
-- **No lock**: launchd starts no second run of a job still going. The run
-  by hand, the script without `--scheduled`, isn't that job: start it
-  only when `launchctl print gui/$(id -u)/vinyl-order.candlelight-sync`
-  says the job isn't running.
+- **One run at a time, by `lockf`**: launchd starts no second run of a job
+  still going, but the run by hand, the script without `--scheduled`,
+  isn't that job. The script runs itself again under `lockf -t 0`; a
+  second run, by hand or scheduled, says `already locked` and exits 75.
+  A lock on an open file, not a file with a PID in it: the kernel drops it
+  when the run ends, killed or not, so none is left stale.
 
 **Not in a dark wake** (2026-12-16). Three runs failed, 12-05, -12 and
 -16, all the same way: the job started minutes after 12:30, in a Power
