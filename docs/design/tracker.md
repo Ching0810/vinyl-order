@@ -787,11 +787,11 @@ nightly sync on GitHub took 18 min (run #13), Cosmic's: its stock pages
 answer a runner in the US slower than a laptop (918 s against 736 s).
 
 **On a schedule, from the laptop** (2026-12-03). launchd runs the same
-command daily at 12:30 (`scripts/candlelight-sync.sh`, loaded by
-`scripts/launchd/install.sh`): an hour when the laptop is usually on. One
-asleep at 12:30 runs it on waking; one switched off skips the day, and the
-stock date search shows says so. It's the shop's own answer to a laptop,
-on a timer: nothing gets around the CDN's block.
+command once a day from 12:30 (`scripts/candlelight-sync.sh`, loaded by
+`scripts/launchd/install.sh`): an hour when the laptop is usually on. A
+day the laptop stays closed or off goes unsynced, and the stock date
+search shows says so. It's the shop's own answer to a laptop, on a timer:
+nothing gets around the CDN's block.
 
 - **Its own worktree**, `~/vinyl-order-sync`, detached at origin/main and
   moved to the latest before each run. `catalog:sync` builds the code it
@@ -807,8 +807,41 @@ on a timer: nothing gets around the CDN's block.
   `set -e`. Nor can it trust a failed `.`: macOS's bash 3.2, sourcing a
   file that isn't there, ends with status 0, so nvm's script is checked
   first.
-- **No lock**: launchd starts no second run of a job still going, and
-  `launchctl kickstart`, the run by hand, is the same job.
+- **One run at a time, by `lockf`**: launchd starts no second run of a job
+  still going, but the run by hand, the script without `--scheduled`,
+  isn't that job. The script runs itself again under `lockf -t 0`; a
+  second run, by hand or scheduled, says `already locked` and exits 75.
+  A lock on an open file, not a file with a PID in it: the kernel drops it
+  when the run ends, killed or not, so none is left stale.
+
+**Not in a dark wake** (2026-12-16). Three runs failed, 12-05, -12 and
+-16, all the same way: the job started minutes after 12:30, in a Power
+Nap dark wake (`DarkWake … [CDNP]` in `pmset -g log`, no display), and
+the laptop slept again two seconds later. The run crawled along a few
+seconds a wake; on 12-12 it connected to Neon and slept three days, and
+its first query, `catalogEntry.count()`, timed out the moment the laptop
+woke. Neon had long closed the connection. launchd started no run on
+12-13 and -14, as that one was still going. Nothing was written: the
+sync stops before its first batch, and deletes only after a full walk.
+
+- **A dark wake skips the run.** It lacks the Graphics capability of
+  `pmset -g systemstate`; the script checks it first and logs
+  `dark wake, skipped`, with no notification.
+- **Every 15 minutes, the script deciding.** The plist was a daily
+  `StartCalendarInterval`, which launchd runs once on waking — in the
+  dark wake, then not again that day. Now `StartInterval` 900 with
+  `--scheduled`, and the script runs only from 12:30, until a run of the
+  day succeeds or three have failed. The day's tries are in
+  `~/Library/Application Support/vinyl-order/candlelight-sync.state`, out
+  of the worktree; a try counts from its start, so one killed short
+  reads as failed. Three, as each try is 20–45 minutes of requests to the
+  shop.
+- **90 minutes by the wall clock, then stopped.** A run the lid closed on
+  would still wait for days. The sync runs in its own process group,
+  checked every 10 s against `date +%s`: `sleep` and node's timers stand
+  still while the laptop sleeps, so days asleep are seconds to them. Past
+  the limit the group is stopped and the try fails. Stopping is safe for
+  the reason above; the slowest run that finished took 45 minutes.
 
 **⚖️ Decision: keep the whole catalog, flagged, and filter at search.**
 CDs, merchandise and used records are copied too, with `isVinyl` and

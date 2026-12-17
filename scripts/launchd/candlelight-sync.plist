@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The launchd job running scripts/candlelight-sync.sh daily at 12:30
-  (docs/design/tracker.md §7.2). A template: install.sh fills in the paths
-  and loads it. Asleep at 12:30, the laptop runs it when it wakes; off, the
-  day is skipped.
+  The launchd job running scripts/candlelight-sync.sh every 15 minutes
+  (docs/design/tracker.md §7.2), marked scheduled: the script itself runs
+  the sync once a day from 12:30, in up to three tries. A template:
+  install.sh fills in the paths and loads it. Asleep, the laptop runs a
+  missed start when it wakes, so the day catches up then; off, it waits for
+  the next start.
 -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -14,14 +16,10 @@
   <array>
     <string>/bin/bash</string>
     <string>__SYNC_DIR__/scripts/candlelight-sync.sh</string>
+    <string>--scheduled</string>
   </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>12</integer>
-    <key>Minute</key>
-    <integer>30</integer>
-  </dict>
+  <key>StartInterval</key>
+  <integer>900</integer>
   <key>StandardOutPath</key>
   <string>__LOG__</string>
   <key>StandardErrorPath</key>
