@@ -30,13 +30,15 @@ set -euo pipefail
 KEYCHAIN_SERVICE=vinyl-order-neon
 START_AFTER=1230
 MAX_ATTEMPTS=3
+# The slowest run that finished took 45 minutes (2026-12-11).
+MAX_MINUTES=90
 # `<date> <attempts> started|done`, the day's runs so far. Outside the
 # worktree, which every run checks out anew.
 STATE_FILE="$HOME/Library/Application Support/vinyl-order/candlelight-sync.state"
 
 # One reading of the clock, so a run that crosses midnight is still the day
 # it started.
-read -r TODAY NOW <<<"$(date '+%F %H%M')"
+read -r TODAY NOW STARTED_AT <<<"$(date '+%F %H%M %s')"
 
 # Today's state; a line from another day counts as none.
 attempts=0
@@ -111,8 +113,32 @@ main() {
   local neon
   neon=$(security find-generic-password -s "$KEYCHAIN_SERVICE" -w)
   # Direct, not pooled, and verify-full spelled out, as the workflow connects.
+  # In its own process group (set -m), so the limit below stops pnpm and the
+  # node under it together.
+  set -m
   DATABASE_URL="${neon/sslmode=require/sslmode=verify-full}" \
-    pnpm --filter api catalog:sync candlelight
+    pnpm --filter api catalog:sync candlelight &
+  local sync_pid=$!
+  set +m
+
+  # A run the laptop slept through, lid closed, would wait for days and keep
+  # launchd from starting the next. Timed by the wall clock, `date +%s`:
+  # `sleep` and node's timers stand still while the laptop sleeps, so three
+  # days asleep would be seconds to them. Checked every 10 s awake, so a
+  # laptop that wakes past the limit stops the run at once. Stopping it is
+  # safe: each batch is one statement, and a sync stopped short deletes
+  # nothing.
+  local deadline=$((STARTED_AT + MAX_MINUTES * 60))
+  while kill -0 "$sync_pid" 2>/dev/null; do
+    if (($(date +%s) >= deadline)); then
+      echo "Over $MAX_MINUTES minutes since $(date -r "$STARTED_AT" '+%F %T'): stopped" >&2
+      kill -TERM -- "-$sync_pid"
+      wait "$sync_pid" || true
+      return 1
+    fi
+    sleep 10
+  done
+  wait "$sync_pid"
   echo "$TODAY $attempts done" >"$STATE_FILE"
 }
 
