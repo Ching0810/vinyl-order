@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs, or removes, the launchd job that syncs Candlelight daily at 12:30
-# (scripts/candlelight-sync.sh, docs/design/tracker.md §7.2). Run from the
-# checkout you work in:
+# Installs, or removes, the launchd job that syncs Candlelight once a day
+# from 12:30 (scripts/candlelight-sync.sh, docs/design/tracker.md §7.2). Run
+# from the checkout you work in:
 #
 #   scripts/launchd/install.sh             # make the worktree, load the job
 #   scripts/launchd/install.sh uninstall   # unload the job; the worktree stays
@@ -42,8 +42,8 @@ case "${1:-install}" in
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
     launchctl bootstrap "$DOMAIN" "$PLIST"
 
-    echo "Loaded $LABEL: daily at 12:30, from $SYNC_DIR"
-    echo "Run it now: launchctl kickstart $DOMAIN/$LABEL"
+    echo "Loaded $LABEL: once a day from 12:30, from $SYNC_DIR"
+    echo "Run it now: $SYNC_DIR/scripts/candlelight-sync.sh"
     echo "Its log:    $LOG"
     ;;
   uninstall)

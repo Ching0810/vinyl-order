@@ -1,6 +1,7 @@
 #!/bin/bash
 # Syncs Candlelight's catalog into the production database from this laptop,
-# daily at 12:30 by launchd (scripts/launchd/, docs/design/tracker.md §7.2).
+# once a day from 12:30, by launchd (scripts/launchd/, docs/design/tracker.md
+# §7.2).
 # Its CDN refuses GitHub's runners, so the nightly workflow skips it; it
 # answers a laptop, and this is that same command, `catalog:sync candlelight`,
 # on a schedule.
@@ -17,11 +18,36 @@
 # The output, counts and timings only, goes to the log the plist names. A
 # failure also shows a notification, since no one watches the log.
 #
+# launchd starts it every 15 minutes with --scheduled, and it decides whether
+# to run: from 12:30, until a run of the day succeeds or MAX_ATTEMPTS have
+# failed. A laptop asleep at 12:30 so catches up when it wakes. Run by hand,
+# without --scheduled, it always runs.
+#
 #   scripts/candlelight-sync.sh             # update, build, sync
 #   scripts/candlelight-sync.sh --dry-run   # build only: no update, no sync
 set -euo pipefail
 
 KEYCHAIN_SERVICE=vinyl-order-neon
+START_AFTER=1230
+MAX_ATTEMPTS=3
+# `<date> <attempts> started|done`, the day's runs so far. Outside the
+# worktree, which every run checks out anew.
+STATE_FILE="$HOME/Library/Application Support/vinyl-order/candlelight-sync.state"
+
+# One reading of the clock, so a run that crosses midnight is still the day
+# it started.
+read -r TODAY NOW <<<"$(date '+%F %H%M')"
+
+# Today's state; a line from another day counts as none.
+attempts=0
+day_status=none
+if [ -f "$STATE_FILE" ]; then
+  read -r state_date state_attempts state_status <"$STATE_FILE"
+  if [ "$state_date" = "$TODAY" ]; then
+    attempts=$state_attempts
+    day_status=$state_status
+  fi
+fi
 
 # The whole run is a function, called on the last line: bash reads a script
 # as it goes, and the update below may rewrite this very file. A function is
@@ -44,6 +70,12 @@ main() {
   echo "== $(date '+%F %T') Candlelight sync$($dry_run && echo ' (dry run)')"
 
   if ! $dry_run; then
+    # Counted before anything can fail: a run killed or stopped short reads
+    # as a failed attempt, since it never writes done.
+    attempts=$((attempts + 1))
+    mkdir -p "$(dirname "$STATE_FILE")"
+    echo "$TODAY $attempts started" >"$STATE_FILE"
+
     # Over HTTPS: the repository is public, and a launchd job has no SSH
     # agent to fetch through origin's SSH remote with.
     local origin
@@ -81,6 +113,7 @@ main() {
   # Direct, not pooled, and verify-full spelled out, as the workflow connects.
   DATABASE_URL="${neon/sslmode=require/sslmode=verify-full}" \
     pnpm --filter api catalog:sync candlelight
+  echo "$TODAY $attempts done" >"$STATE_FILE"
 }
 
 # On exit, not `if main`: inside a function called as a condition, bash
@@ -94,6 +127,15 @@ finish() {
   echo "== $(date '+%F %T') failed ($status)" >&2
   osascript -e 'display notification "See ~/Library/Logs/vinyl-order/candlelight-sync.log" with title "Candlelight sync failed"' || true
 }
+
+# Not yet time, done today, or out of tries: quietly, and before the trap, as
+# launchd asks every 15 minutes all day.
+if [ "${1:-}" = --scheduled ]; then
+  if ((10#$NOW < START_AFTER)) || [ "$day_status" = done ] ||
+    ((attempts >= MAX_ATTEMPTS)); then
+    exit 0
+  fi
+fi
 
 # A dark wake (Power Nap) wakes a lid-closed laptop for a few seconds, without
 # the display, and launchd runs a job it missed there. A sync started in one
