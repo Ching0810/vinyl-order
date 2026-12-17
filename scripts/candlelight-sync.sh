@@ -94,6 +94,20 @@ finish() {
   echo "== $(date '+%F %T') failed ($status)" >&2
   osascript -e 'display notification "See ~/Library/Logs/vinyl-order/candlelight-sync.log" with title "Candlelight sync failed"' || true
 }
+
+# A dark wake (Power Nap) wakes a lid-closed laptop for a few seconds, without
+# the display, and launchd runs a job it missed there. A sync started in one
+# crawls along a few seconds a wake, and its first query outlives Neon's
+# connection (2026-12-05, -12, -16). Graphics is the capability a dark wake
+# lacks. Read whole, not piped to `grep -q`: under pipefail, grep leaving
+# early can fail pmset's write and the pipe with it. Checked before the trap:
+# a skip is neither done nor failed.
+system_state=$(pmset -g systemstate)
+if [[ $system_state != *Graphics* ]]; then
+  echo "== $(date '+%F %T') dark wake, skipped"
+  exit 0
+fi
+
 trap 'finish $?' EXIT
 
 # `exit` on the same line, which bash has read whole: after main, the next
