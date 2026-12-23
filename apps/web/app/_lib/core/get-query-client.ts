@@ -1,11 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
 
+import { retryRead, retryReadDelay } from '@/lib/core/retry';
+
 const createQueryClient = (): QueryClient =>
   new QueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        retry: 1,
+        retry: retryRead,
+        retryDelay: retryReadDelay,
         gcTime: 5 * 60 * 1000,
         staleTime: 1 * 60 * 1000,
       },
