@@ -189,8 +189,9 @@ the way it will run.
 timeout — which matters while the API is waking up (§6.3). Measured, it
 waits long enough: with Render and Neon both asleep,
 `/api/products?first=1` through Vercel answered `200` after 23 seconds, the
-next call in a third of a second. The first visitor waits but sees no error,
-so the web needs no retry of its own.
+next call in a third of a second. That was not the whole story: the host can
+also refuse the call that should wake the API, at once, and the visitor sees
+an error — so the web does retry (§6.3, "When waking is refused").
 
 **As deployed.** The browser calls `https://vinyl-order.vercel.app/api/…`
 only; the response to `/api/products/slides` carried Vercel's `Server`
@@ -337,6 +338,31 @@ Weighed and not chosen: **no ping at all** (the visitor who opens a portfolio
 link by day waits a minute), and **a less frequent sweep** (Neon suspends only
 if the gap is over 5 minutes, which delays every release of stock to save
 compute; the window gives the same saving without changing the code).
+
+**When waking is refused (2026-12-23).** The home page showed "Couldn't load
+what's popular" at 14:12, inside the ping's window. Every call through Vercel
+got a `429` that never reached the API: Cloudflare's challenge page
+(`cf-mitigated: challenge`), which a `fetch` can't pass. Straight at Render,
+`/health` got a `429` too, with `x-render-routing: hibernate-rate-limited`: the
+service was asleep, and calls to wake it were being limited. About a minute
+later it was up and answering. Two things had gone wrong:
+
+- **The ping had stopped on 10-31.** cron-job.org listed the job as inactive,
+  its last run "Failed (output too large)" — `/health` answers a line of JSON,
+  so it was probably sent a page like the one above, and the job switched off
+  after repeated failures. Neither is confirmed: its responses weren't being
+  saved. It is enabled again. A stopped ping looks like nothing at all, so the
+  job should notify on failure and on being disabled.
+- **The web gave up after a second.** A read was retried once, and `useMe`
+  not at all, which would show a signed-in visitor as signed out. Reads now
+  wait for the API: after 5, 10, 20 and 30 seconds, 65 in all, past a cold
+  start of up to a minute, and spread out because waking is itself limited.
+  Only for a `429`, `502`, `503` or `504` whose body isn't JSON, which is the
+  host's answer and not the API's (`apps/web/app/_lib/core/retry.ts`). The
+  API's own errors, its rate limit's `429` among them, are handled as before,
+  and writes are never retried.
+
+If the host refuses for longer than that, the visitor still sees the error.
 
 ### 6.4 MockPay in production: an explicit demo switch
 
