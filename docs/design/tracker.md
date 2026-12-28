@@ -316,6 +316,13 @@ card shows every record's own month beside its price, so the one holding
 the order up is seen. A shop that ships what it has first would need a
 status per line, left for later.
 
+`SupplierOrderDeletion` — `userId` (Cascade), `supplier`, `orderNumber`,
+`deletedAt`, the first three its key — is what's left of an order its user
+deleted: enough for the email import not to record it again (§9.4), and
+nothing of what was in it. Its own table rather than a `deletedAt` on
+`SupplierOrder`, which every read would have to filter, and whose deleted
+row would hold its order number against typing it in again.
+
 ### 5.6 Cart and order
 
 - **`CartItem`** points at a `catalogEntryId` (Cascade) instead of a
@@ -1492,6 +1499,15 @@ How it runs:
   whose labels failed to stick, lands on `@@unique([userId, supplier,
 orderNumber])`: the second import answers `200 already_recorded` instead
   of creating a copy. No message-id table is needed.
+- **A deleted order stays deleted.** With the order gone its key is free, so
+  the next full resend would record it again. Deleting therefore notes the
+  shop and number in the same transaction (`SupplierOrderDeletion`, §5.5),
+  and a confirmation for a noted order answers `already_recorded` too: a
+  result of its own would be one the scripts already installed don't know,
+  and they send those again. Typing the order in again still works — that is
+  a decision, an email sent again isn't — and notices then apply to it as to
+  any other. An order deleted by mistake is typed in again, as no email
+  brings it back.
 - **Imported orders start `ordered`**, as typed ones do (§9.1), whatever the
   email says about the shop confirming.
 - **A refused email is not guessed at.** No order number, no lines, no
@@ -1734,7 +1750,8 @@ same sender and DKIM domain as its shop's confirmations):
   confirmations first; if a notice still arrives for an order the user
   doesn't have, the answer is `200 { result: 'not_yet' }`, the email is left
   unlabelled, and the next day's run sends it again within the week. Past
-  the week it stops, and the step is marked by hand.
+  the week it stops, and the step is marked by hand. An order the user
+  deleted (§9.4) isn't one still to come, so its notices are `unchanged`.
 
 **Then Rotten Blues' arrival and Cosmic's payment** (samples from 2026-10,
 same senders and DKIM domains as the shops' confirmations):
@@ -1759,14 +1776,14 @@ same senders and DKIM domains as the shops' confirmations):
 
 What the route answers, never with the order itself:
 
-| Answer                                | When                                                          | Script's label        |
-| ------------------------------------- | ------------------------------------------------------------- | --------------------- |
-| `201 { result: 'created' }`           | a confirmation, recorded                                      | `vinyl-imported`      |
-| `200 { result: 'already_recorded' }`  | a confirmation for an order already in the list               | `vinyl-imported`      |
-| `200 { result: 'updated' }`           | a notice that set `paidAt`, the tracking number or the status | `vinyl-imported`      |
-| `200 { result: 'unchanged' }`         | a notice the order is already at or past, or a repeat         | `vinyl-imported`      |
-| `200 { result: 'not_yet' }`           | a notice for an order not recorded yet                        | none — sent again     |
-| `422 SUPPLIER_ORDER_EMAIL_UNREADABLE` | not a kind this site reads, or one it can't read (a reason)   | `vinyl-import-failed` |
+| Answer                                | When                                                                           | Script's label        |
+| ------------------------------------- | ------------------------------------------------------------------------------ | --------------------- |
+| `201 { result: 'created' }`           | a confirmation, recorded                                                       | `vinyl-imported`      |
+| `200 { result: 'already_recorded' }`  | a confirmation for an order already in the list, or deleted from it            | `vinyl-imported`      |
+| `200 { result: 'updated' }`           | a notice that set `paidAt`, the tracking number or the status                  | `vinyl-imported`      |
+| `200 { result: 'unchanged' }`         | a notice the order is already at or past, a repeat, or one for a deleted order | `vinyl-imported`      |
+| `200 { result: 'not_yet' }`           | a notice for an order not recorded yet                                         | none — sent again     |
+| `422 SUPPLIER_ORDER_EMAIL_UNREADABLE` | not a kind this site reads, or one it can't read (a reason)                    | `vinyl-import-failed` |
 
 The script's search adds the notices' subjects —
 `subject:(已確認 OR 確認收款通知 OR 更新訂單出貨通知 OR 貨件配送中)` — and it
@@ -1779,10 +1796,10 @@ no flow step changes for Cosmic's.
 
 The token can do more now, so two rows join §9.4's table:
 
-| Risk                                                       | Answer                                                                                                                                                                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A leaked token marks my orders paid, shipped or arrived    | Only forward, and only into an empty `paidAt` or tracking number: it can't delete, edit lines, or undo what I marked, and every move is one I can set back by hand. Revoking the token stops it                           |
-| The answers tell a token holder which order numbers I have | `not_yet` against `unchanged`, like `already_recorded` before it, says whether a number is in my list — nothing else about it. A shop's order numbers are sequential and printed on its receipts, so they aren't a secret |
+| Risk                                                       | Answer                                                                                                                                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A leaked token marks my orders paid, shipped or arrived    | Only forward, and only into an empty `paidAt` or tracking number: it can't delete, edit lines, or undo what I marked, and every move is one I can set back by hand. Revoking the token stops it                                    |
+| The answers tell a token holder which order numbers I have | `not_yet` against `unchanged`, like `already_recorded` before it, says whether a number is, or was, in my list — nothing else about it. A shop's order numbers are sequential and printed on its receipts, so they aren't a secret |
 
 ## 10. Freshness on free plans
 
@@ -1844,7 +1861,7 @@ orders, which any signed-in user has for their own (§12.1).
 | `GET /products/hot`, `GET /products/slides`     | removed, with the carousel                                                    |
 | `POST /cart/items`                              | takes `offerId`                                                               |
 | `GET/POST /supplier-orders`                     | my orders; record one (409 if already recorded)                               |
-| `GET/PATCH/DELETE /supplier-orders/:id`         | read, change (§9.1, §9.3), delete; 404 if not mine                            |
+| `GET/PATCH/DELETE /supplier-orders/:id`         | read, change (§9.1, §9.3), delete (§9.4: not imported again); 404 if not mine |
 | `POST /supplier-orders/import`                  | one confirmation or notice email, with the import token (§9.4, §9.5)          |
 | `GET/POST/DELETE /supplier-orders/import-token` | whether I have one; create or replace it; revoke                              |
 
@@ -2094,6 +2111,10 @@ What sharing costs, accepted:
   version of the album; the same price, a higher one or a failed read tells
   no one; the nightly re-read reads only tracked offers; read marks are a
   member's own.
+- **Deleted supplier orders (§9.4):** the same confirmation sent again
+  records nothing, and a notice is `unchanged`; typed in again, the order
+  takes notices as before; another user's import of the same email, and the
+  same number at another shop, are still recorded.
 
 ## 14. Implementation order
 
