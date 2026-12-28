@@ -1345,6 +1345,7 @@ the shop, the day, the status, "Unpaid" and the same menu. Under it:
 - **Details**: the tracking number, with a button to copy it into the
   carrier's page, and the note; left out when there is neither.
 
+Edit and Delete are also buttons at its foot, not only in the menu.
 Editing from it returns to it; deleting returns to the list.
 
 Entry is a form at `/supplier-orders/new`: shop, order number, day, total,
