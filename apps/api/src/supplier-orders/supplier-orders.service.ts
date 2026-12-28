@@ -8,8 +8,9 @@ import {
   type UpdateSupplierOrderItemInput,
 } from '@vinyl-order/shared';
 
-import type { Prisma } from '../generated/prisma/client';
+import type { Prisma, Supplier } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isRecordNotFound } from '../prisma/record-not-found';
 import { violatesUniqueIndex } from '../prisma/unique-violation';
 import { conflict } from './supplier-order.errors';
 import { fromDay, toSupplierOrderContract, withItems } from './supplier-order.mapper';
@@ -154,10 +155,45 @@ export class SupplierOrdersService {
     return this.get(userId, id);
   }
 
-  /** Delete an order and its lines. */
+  /**
+   * Delete an order and its lines, and remember that it was deleted, so the
+   * email import doesn't record it again (wasDeleted). One transaction: an
+   * order gone without its note would be back with the next day's emails.
+   */
   async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.prisma.supplierOrder.deleteMany({ where: { id, userId } });
-    if (count === 0) throw new NotFoundException('Supplier order not found');
+    try {
+      await this.prisma.$transaction(async (transaction) => {
+        // The number comes from the deleted row itself, not a read before it,
+        // so an edit of the number in between can't leave the old one noted.
+        const order = await transaction.supplierOrder.delete({
+          where: { id, userId },
+          select: { supplier: true, orderNumber: true },
+        });
+        const key = { userId, ...order };
+        // There already if it was deleted before, then typed in again.
+        await transaction.supplierOrderDeletion.upsert({
+          where: { userId_supplier_orderNumber: key },
+          create: key,
+          update: { deletedAt: new Date() },
+        });
+      });
+    } catch (error) {
+      if (isRecordNotFound(error)) throw new NotFoundException('Supplier order not found');
+      throw error;
+    }
+  }
+
+  /**
+   * Whether the user has deleted this order before. For the email import
+   * only: typing it in again is a decision, an email sent again isn't. Still
+   * true once it is typed in again, so look for the order itself first where
+   * that matters.
+   */
+  async wasDeleted(userId: string, supplier: Supplier, orderNumber: string): Promise<boolean> {
+    const count = await this.prisma.supplierOrderDeletion.count({
+      where: { userId, supplier, orderNumber },
+    });
+    return count > 0;
   }
 
   /**
