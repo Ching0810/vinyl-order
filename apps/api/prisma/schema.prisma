@@ -55,6 +55,7 @@ model User {
   orders                   Order[]
   supplierOrders           SupplierOrder[]
   supplierOrderImportToken SupplierOrderImportToken?
+  supplierOrderDeletions   SupplierOrderDeletion[]
   /// The listings this user tracks: their home page list.
   watches                  OfferWatch[]
   /// Price drops of what they track (tracker.md §5.10).
@@ -541,6 +542,25 @@ model SupplierOrderItem {
 
   @@index([supplierOrderId])
   @@index([offerId])
+}
+
+/// A supplier order its user deleted, so the email import doesn't record it
+/// again: the script sends the last week's emails anew every day (tracker.md
+/// §9.4). Only the import reads it; typing the order in again still works.
+///
+/// Its own table rather than a deletedAt on SupplierOrder: every read there
+/// would have to filter it, and the deleted row would hold its order number
+/// against typing it in again.
+model SupplierOrderDeletion {
+  /// Cascade: it goes with the account, as the orders do.
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplier    Supplier
+  orderNumber String
+  deletedAt   DateTime @default(now())
+
+  /// The key an email names an order by, as SupplierOrder's unique index.
+  @@id([userId, supplier, orderNumber])
 }
 
 /// A user's token for importing supplier orders from their confirmation
