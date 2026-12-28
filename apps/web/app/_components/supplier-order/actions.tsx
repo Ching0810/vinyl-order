@@ -10,18 +10,13 @@ import {
 import NextLink from 'next/link';
 import { useState } from 'react';
 
+import DeleteSupplierOrderDialog from '@/components/supplier-order/delete-dialog';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { MoreIcon } from '@/components/ui/icons';
 import { HttpError } from '@/lib/core/http';
 import { todayInTaipei } from '@/lib/utils/date';
-import {
-  SUPPLIER_LABEL,
-  SUPPLIER_ORDER_STATUS,
-  isUnpaid,
-  statusMoves,
-} from '@/lib/utils/supplier-order';
+import { SUPPLIER_ORDER_STATUS, isUnpaid, statusMoves } from '@/lib/utils/supplier-order';
 import { currentStatusOf } from '@/services/api/supplier-orders/errors';
-import { useDeleteSupplierOrder } from '@/services/queries/supplier-orders/useDeleteSupplierOrder';
 import { useUpdateSupplierOrder } from '@/services/queries/supplier-orders/useUpdateSupplierOrder';
 
 type FinalQuestion = { title: string; body: string; confirm: string; palette: string };
@@ -105,7 +100,6 @@ export default function SupplierOrderActions({
   onDeleted?: () => void;
 }) {
   const updateMutation = useUpdateSupplierOrder();
-  const deleteMutation = useDeleteSupplierOrder();
   const [open, setOpen] = useState<Open | null>(null);
 
   const report = (error: unknown) => onFailure(failureMessage(error));
@@ -120,15 +114,6 @@ export default function SupplierOrderActions({
         ? { status: to, paidAt: todayInTaipei() }
         : { status: to },
     );
-
-  const remove = () =>
-    deleteMutation.mutate(order.id, {
-      onSuccess: () => onDeleted?.(),
-      // A 404 means it's already gone, which is what was asked for.
-      onError: (error) =>
-        error instanceof HttpError && error.status === 404 ? onDeleted?.() : report(error),
-      onSettled: close,
-    });
 
   const choose = (value: string) => {
     // A link: it navigates by itself.
@@ -150,7 +135,7 @@ export default function SupplierOrderActions({
             aria-label={`Actions for order ${order.orderNumber}`}
             variant="ghost"
             size="sm"
-            disabled={updateMutation.isPending || deleteMutation.isPending}
+            disabled={updateMutation.isPending}
           >
             <MoreIcon />
           </IconButton>
@@ -191,14 +176,12 @@ export default function SupplierOrderActions({
         />
       ) : null}
 
-      <ConfirmDialog
+      <DeleteSupplierOrderDialog
+        order={order}
         open={open?.kind === 'delete'}
-        onOpenChange={(isOpen) => (isOpen ? null : close())}
-        title="Delete this order?"
-        body={`${SUPPLIER_LABEL[order.supplier]} order ${order.orderNumber} and its records will be removed from your list. This can't be undone.`}
-        confirmLabel="Delete"
-        pending={deleteMutation.isPending}
-        onConfirm={remove}
+        onClose={close}
+        onFailure={onFailure}
+        onDeleted={onDeleted}
       />
     </>
   );

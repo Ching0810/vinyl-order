@@ -1,11 +1,12 @@
 'use client';
 
-import { Button, Skeleton, Stack } from '@chakra-ui/react';
+import { Button, HStack, Skeleton, Stack } from '@chakra-ui/react';
 import type { SupplierOrder } from '@vinyl-order/shared';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 
+import DeleteSupplierOrderDialog from '@/components/supplier-order/delete-dialog';
 import EmptyState from '@/components/ui/empty-state';
 import StatusDialog, { type StatusNotice } from '@/components/ui/status-dialog';
 import { HttpError } from '@/lib/core/http';
@@ -83,6 +84,7 @@ const Order = ({ order }: { order: SupplierOrder }) => {
   const router = useRouter();
   const [notice, setNotice] = useState<StatusNotice | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // Stable: StatusDialog's auto-close effect depends on it.
   const closeNotice = useCallback(() => setNoticeOpen(false), []);
   const showFailure = (message: string) => {
@@ -99,9 +101,26 @@ const Order = ({ order }: { order: SupplierOrder }) => {
       <OrderRecords order={order} />
       <OrderPayment order={order} onFailure={showFailure} />
       <OrderInfo order={order} />
-      <Button asChild alignSelf="end" variant="outline" borderRadius="full">
-        <NextLink href={`/supplier-orders/${order.id}/edit`}>Edit order</NextLink>
-      </Button>
+      <HStack justify="end" gap="3">
+        <Button
+          variant="outline"
+          colorPalette="red"
+          borderRadius="full"
+          onClick={() => setDeleteOpen(true)}
+        >
+          Delete order
+        </Button>
+        <Button asChild variant="outline" borderRadius="full">
+          <NextLink href={`/supplier-orders/${order.id}/edit`}>Edit order</NextLink>
+        </Button>
+      </HStack>
+      <DeleteSupplierOrderDialog
+        order={order}
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onFailure={showFailure}
+        onDeleted={leave}
+      />
       <StatusDialog open={noticeOpen} notice={notice} onClose={closeNotice} />
     </Stack>
   );
