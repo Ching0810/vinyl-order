@@ -66,7 +66,8 @@ export class SupplierOrderImportService {
    *
    * An order already in the list — the email sent twice, or typed in by hand
    * first — is not an error: the unique order number is the idempotency key,
-   * so the answer is `already_recorded`.
+   * so the answer is `already_recorded`. So is one the user deleted: it was
+   * recorded, and the daily resend mustn't bring it back.
    */
   private async record(
     userId: string,
@@ -86,6 +87,10 @@ export class SupplierOrderImportService {
     if (!valid.success) {
       this.logger.warn(`Email from ${order.supplier} not imported: outside the order limits`);
       throw unreadable('the order is outside what can be recorded');
+    }
+
+    if (await this.supplierOrders.wasDeleted(userId, order.supplier, order.orderNumber)) {
+      return { result: 'already_recorded' };
     }
 
     try {

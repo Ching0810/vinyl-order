@@ -3,6 +3,7 @@ import { canChangeSupplierOrderStatus, type SupplierOrderStatus } from '@vinyl-o
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { fromDay } from '../supplier-order.mapper';
+import { SupplierOrdersService } from '../supplier-orders.service';
 import type { ParsedNotice } from './notice';
 
 /** What a notice did to its order (tracker.md §9.5). */
@@ -20,7 +21,10 @@ export type NoticeOutcome = 'updated' | 'unchanged' | 'not_yet';
  */
 @Injectable()
 export class SupplierOrderNoticesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly supplierOrders: SupplierOrdersService,
+  ) {}
 
   /**
    * @param userId - whose import token sent it; the order must be theirs
@@ -30,9 +34,19 @@ export class SupplierOrderNoticesService {
     // The natural key a confirmation is recorded under, so a notice finds
     // the order whether it was imported or typed in.
     const where = { userId, supplier: notice.supplier, orderNumber: notice.orderNumber };
-    return notice.kind === 'paid'
+    const outcome = await (notice.kind === 'paid'
       ? this.markPaid(where, notice.paidAt)
-      : this.moveTo(where, notice.kind, notice.trackingNumber);
+      : this.moveTo(where, notice.kind, notice.trackingNumber));
+    if (outcome !== 'not_yet') return outcome;
+
+    // A deleted order isn't one still to come: "not yet" would have the
+    // script send the notice again every day.
+    const deleted = await this.supplierOrders.wasDeleted(
+      userId,
+      notice.supplier,
+      notice.orderNumber,
+    );
+    return deleted ? 'unchanged' : 'not_yet';
   }
 
   /**

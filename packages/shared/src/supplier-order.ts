@@ -366,12 +366,13 @@ export type ImportSupplierOrderEmailInput = z.infer<typeof importSupplierOrderEm
  * A confirmation:
  * - created (201): recorded now.
  * - already_recorded (200): this order number at this shop is already in the
- *   user's list — the same email sent again, or the order typed in by hand.
+ *   user's list — the same email sent again, or the order typed in by hand —
+ *   or was, and the user deleted it.
  *
  * A payment, shipping or arrival notice, about an order already recorded (all 200):
  * - updated: it set the payment day, the tracking number or the status.
  * - unchanged: the order was already there or past it — a repeat, or a step
- *   marked by hand first.
+ *   marked by hand first — or the user deleted it.
  * - not_yet: no such order in the user's list yet; the script sends it again
  *   the next day.
  */

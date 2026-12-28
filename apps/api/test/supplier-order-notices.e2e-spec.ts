@@ -210,6 +210,44 @@ describe('Supplier order notices (e2e)', () => {
     });
   });
 
+  describe('a notice for an order the user deleted', () => {
+    const remove = (session: string, id: string) =>
+      server().delete(`/supplier-orders/${id}`).set(bearer(session)).expect(204);
+
+    // "Not yet" would have the script send it again every day.
+    it('is unchanged rather than not yet, and records nothing', async () => {
+      const { session, token } = await createImporter();
+      const tht = await typeOrder(session, { supplier: 'tht', orderNumber: '1001' });
+      const rottenBlues = await typeOrder(session, {
+        supplier: 'rotten_blues',
+        orderNumber: '3003',
+      });
+      await remove(session, tht.id);
+      await remove(session, rottenBlues.id);
+
+      await expectResult(token, THT_PAYMENT, 'unchanged');
+      await expectResult(token, THT_SHIPPING, 'unchanged');
+      await expectResult(token, RB_ARRIVAL, 'unchanged');
+
+      expect(await listOf(session)).toHaveLength(0);
+    });
+
+    it('applies once the order is typed in again', async () => {
+      const { session, token } = await createImporter();
+      const first = await typeOrder(session, { supplier: 'tht', orderNumber: '1001' });
+      await remove(session, first.id);
+      const again = await typeOrder(session, { supplier: 'tht', orderNumber: '1001' });
+
+      await expectResult(token, THT_PAYMENT, 'updated');
+      await expectResult(token, THT_SHIPPING, 'updated');
+
+      expect(await orderOf(session, again.id)).toMatchObject({
+        paidAt: '2026-11-04',
+        status: 'shipped',
+      });
+    });
+  });
+
   describe('payment', () => {
     it('fills an empty payment day without moving the status; a repeat changes nothing', async () => {
       const { session, token } = await createImporter();
