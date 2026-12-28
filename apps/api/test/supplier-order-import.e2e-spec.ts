@@ -202,6 +202,104 @@ describe('Supplier order import (e2e)', () => {
     });
   });
 
+  // The script sends the last week's emails anew every day, so without the
+  // note of its deletion an order would be back the next morning.
+  describe('an order the user deleted', () => {
+    const remove = (session: string, id: string) =>
+      server().delete(`/supplier-orders/${id}`).set(bearer(session));
+
+    it('is not recorded again by its confirmation, however often it is sent', async () => {
+      const { session, token } = await createImporter();
+      await send(token, THT).expect(201);
+      const [order] = await listOf(session);
+      await remove(session, order.id).expect(204);
+
+      for (const attempt of [1, 2]) {
+        const res = await send(token, THT).expect(200);
+        expect({ attempt, body: res.body as unknown }).toEqual({
+          attempt,
+          body: { result: 'already_recorded' },
+        });
+      }
+
+      expect(await listOf(session)).toHaveLength(0);
+    });
+
+    // Typing it in is a decision, an email sent again isn't.
+    it('can be typed in again, and deleted again', async () => {
+      const { session, token } = await createImporter();
+      await send(token, THT).expect(201);
+      const [imported] = await listOf(session);
+      await remove(session, imported.id).expect(204);
+
+      const typed = (
+        await server()
+          .post('/supplier-orders')
+          .set(bearer(session))
+          .send({
+            supplier: 'tht',
+            orderNumber: '1001',
+            orderedAt: '2026-11-03',
+            items: [{ title: 'Typed', unitPriceCents: 1 }],
+          })
+          .expect(201)
+      ).body as SupplierOrder;
+      await remove(session, typed.id).expect(204);
+
+      await send(token, THT).expect(200);
+      expect(await listOf(session)).toHaveLength(0);
+    });
+
+    it('stops only that order: the same number at another shop is still recorded', async () => {
+      const { session, token } = await createImporter();
+      const typed = (
+        await server()
+          .post('/supplier-orders')
+          .set(bearer(session))
+          .send({
+            supplier: 'cosmic',
+            orderNumber: '1001',
+            orderedAt: '2026-11-03',
+            items: [{ title: 'Typed', unitPriceCents: 1 }],
+          })
+          .expect(201)
+      ).body as SupplierOrder;
+      await remove(session, typed.id).expect(204);
+
+      await send(token, THT).expect(201);
+
+      expect(await listOf(session)).toHaveLength(1);
+    });
+
+    it("doesn't stop another user's import of the same email", async () => {
+      const first = await createImporter();
+      const second = await createImporter();
+      await send(first.token, THT).expect(201);
+      const [order] = await listOf(first.session);
+      await remove(first.session, order.id).expect(204);
+
+      await send(second.token, THT).expect(201);
+
+      expect(await listOf(second.session)).toHaveLength(1);
+    });
+
+    // A refused delete leaves no note behind, for either of them.
+    it("is not noted when the delete was of someone else's order", async () => {
+      const owner = await createImporter();
+      const other = await createImporter();
+      await send(owner.token, THT).expect(201);
+      const [order] = await listOf(owner.session);
+
+      await remove(other.session, order.id).expect(404);
+
+      expect(await listOf(owner.session)).toHaveLength(1);
+      const noted = await prisma.supplierOrderDeletion.count({
+        where: { userId: { in: [owner.user.id, other.user.id] } },
+      });
+      expect(noted).toBe(0);
+    });
+  });
+
   describe('an email it cannot read', () => {
     it('is a 422 with a reason that quotes nothing from the email, and records nothing', async () => {
       const { session, token } = await createImporter();
