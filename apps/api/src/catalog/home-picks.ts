@@ -1,3 +1,7 @@
+import { z } from 'zod';
+
+import { jsonArrayAt, parseJson } from './supplier-adapter';
+
 /**
  * The records a shop features on its home page, read from the page's HTML
  * (tracker.md §7.2): its slideshow, or the rows of products it picks. What
@@ -34,21 +38,24 @@ export const productHandlesIn = (html: string, hosts: readonly string[]): string
 };
 
 /**
- * A slideshow's slides, each its first link, if that is a product — a
- * slide may link to a collection or a search. EasyStore's slider: a
- * `splide__list` of `splide__slide`s.
+ * Cosmic's own slideshow, as the page's script holds it: `s`, the slides in
+ * order, each with where it links. The rest is layout and pictures.
  */
-export const slideshowHandles = (html: string, hosts: readonly string[]): string[] => {
-  const start = html.indexOf('<ul class="splide__list">');
-  if (start === -1) return [];
-  const list = html.slice(start, html.indexOf('</ul>', start));
-  return list
-    .split(/<li[^>]*class="splide__slide"[^>]*>/)
-    .slice(1)
-    .flatMap((slide) => {
-      const first = /href="([^"]+)"/.exec(slide)?.[0] ?? '';
-      return productHandlesIn(first, hosts);
-    });
+const slideshow = z.object({ s: z.array(z.object({ url: z.string().nullish() })) });
+
+const SLIDESHOW_START = /window\.__HH__\s*=\s*(?=\{)/;
+
+/**
+ * The products Cosmic's slideshow links to, a slide each; a slide to a
+ * collection or a search is skipped. Its slides aren't in the HTML: a script
+ * draws them from JSON on the page, which is read here instead.
+ */
+export const slideHandles = (html: string, hosts: readonly string[]): string[] => {
+  const start = SLIDESHOW_START.exec(html);
+  if (!start) return [];
+  const parsed = slideshow.safeParse(parseJson(jsonArrayAt(html, start.index + start[0].length)));
+  if (!parsed.success) return [];
+  return parsed.data.s.flatMap(({ url }) => productHandlesIn(`href="${url ?? ''}"`, hosts));
 };
 
 /** The products between a heading reading `heading` and the next heading. */

@@ -186,6 +186,31 @@ export const parseJson = (text: string): unknown => {
   }
 };
 
+/**
+ * The JSON array or object that starts at `from`, cut where its brackets
+ * close — strings and escapes skipped, so a "]" in a title doesn't end it
+ * early.
+ */
+export const jsonArrayAt = (text: string, from: number): string => {
+  let depth = 0;
+  let inString = false;
+  for (let i = from; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString) {
+      if (char === '\\') i += 1;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '[' || char === '{') {
+      depth += 1;
+    } else if (char === ']' || char === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(from, i + 1);
+    }
+  }
+  return '';
+};
+
 /** Today in Taipei, `YYYY-MM-DD`: what a title's "12月" is read against. */
 export const taipeiToday = (now: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(now);

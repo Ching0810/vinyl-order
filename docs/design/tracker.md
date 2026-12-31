@@ -679,7 +679,10 @@ shop puts on its own front page is what it's pushing now:
 
 - **Cosmic: its slideshow** — K/DA, Bocchi the Rock!, ONE OK ROCK on the
   day checked — a record a slide; a slide to a search or a collection is
-  skipped.
+  skipped. _(Changed 2026-12-31: the shop replaced the theme's slider with
+  its own, drawn by a script from JSON on the page, `window.__HH__`, and left
+  the old one empty. The nightly run failed on it, keeping the last ranks,
+  and the JSON is read now instead of the HTML.)_
 - **Rotten Blues: its first two rows of picks** (Shopify's featured
   collections); it has no slideshow, and the rows below are books and
   players.
