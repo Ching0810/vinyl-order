@@ -481,19 +481,47 @@ describe('EasyStore adapter (e2e)', () => {
   });
 
   describe('the records its home page features', () => {
-    it('Cosmic: its slideshow, a record a slide; a slide to a search skipped', async () => {
-      const fetcher = fakeFetcher({
-        'https://www.cosmicmusicrecord.com/': fixture('easystore-home-slides.html'),
+    /** Cosmic's adapter, its home page this HTML. */
+    const cosmicHome = (html: string) =>
+      new EasyStoreAdapter(COSMIC, {
+        fetcher: fakeFetcher({ 'https://www.cosmicmusicrecord.com/': html }),
+        today: () => TODAY,
       });
-      const adapter = new EasyStoreAdapter(COSMIC, { fetcher, today: () => TODAY });
 
-      const handles = await adapter.syncPopular();
+    it('Cosmic: its slideshow, a record a slide, in its order', async () => {
+      const handles = await cosmicHome(fixture('easystore-home-slides.html')).syncPopular();
 
-      expect(handles).toHaveLength(5);
-      expect(handles[0]).toMatch(/^-k-da-firestarter-/);
-      expect(handles.some((handle) => handle.includes('search'))).toBe(false);
-      // A product after the slideshow isn't one of its slides.
+      expect(handles).toHaveLength(7);
+      expect(handles[0]).toMatch(/^-田馥甄-hebe-/);
+      expect(handles[6]).toMatch(/^-電台司令-radiohead-/);
+      // Products around the slideshow aren't its slides.
+      expect(handles).not.toContain('not-a-slide-above');
       expect(handles).not.toContain('not-a-slide');
+    });
+
+    it('Cosmic: a slide to a search, a collection, another host or nowhere is skipped', async () => {
+      const slides = [
+        { url: '/search?q=GTA6' },
+        { url: '/collections/all' },
+        { url: 'https://elsewhere.example/products/theirs' },
+        { url: null },
+        {},
+        { title: 'A "];" in a title', url: 'https://www.cosmicmusicrecord.com/products/ours' },
+      ];
+      const html = `<script>window.__HH__=${JSON.stringify({ s: slides })};</script>`;
+
+      expect(await cosmicHome(html).syncPopular()).toEqual(['ours']);
+    });
+
+    it.each([
+      ['gone', '<ul class="splide__list"></ul>'],
+      ['cut short', '<script>window.__HH__={"s":[{"url":"/products/a"}'],
+      ['in another shape', '<script>window.__HH__={"slides":[{"url":"/products/a"}]};</script>'],
+      ['empty', '<script>window.__HH__={"s":[]};</script>'],
+    ])('Cosmic: a slideshow %s makes the page unreadable', async (_, html) => {
+      await expect(cosmicHome(html).syncPopular()).rejects.toThrow(
+        new ShopPageUnreadable('no featured products on the home page'),
+      );
     });
 
     it('THT: the row under "Featured collection", not the players around it', async () => {

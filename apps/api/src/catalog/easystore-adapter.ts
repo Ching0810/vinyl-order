@@ -2,7 +2,7 @@ import type { Supplier } from '@vinyl-order/shared';
 import { z } from 'zod';
 
 import { availabilityOf } from './availability';
-import { handlesUnderHeading, slideshowHandles } from './home-picks';
+import { handlesUnderHeading, slideHandles } from './home-picks';
 import { readListingTitle, splitArtistNames } from './listing-title';
 import { ShopFetcher, ShopFetchError, type ShopRules } from './shop-fetcher';
 import { sitemapIndexLocs, type SitemapProduct, sitemapProducts } from './sitemap';
@@ -10,6 +10,7 @@ import {
   type CatalogBatch,
   catalogEntries,
   handleFromUrl,
+  jsonArrayAt,
   parseJson,
   type ParsedCatalogEntry,
   MAX_LIST_PAGES,
@@ -306,7 +307,7 @@ export class EasyStoreAdapter implements SupplierAdapter {
     const { picks } = this.shop;
     const handles =
       picks.from === 'slideshow'
-        ? slideshowHandles(html, this.shop.hosts)
+        ? slideHandles(html, this.shop.hosts)
         : handlesUnderHeading(html, picks.heading, this.shop.hosts);
     if (handles.length === 0) {
       throw new ShopPageUnreadable('no featured products on the home page');
@@ -364,29 +365,4 @@ const readVariants = (html: string): z.infer<typeof variants> => {
   const parsed = variants.safeParse(parseJson(jsonArrayAt(html, start + 'variants = '.length)));
   if (!parsed.success) throw new ShopPageUnreadable('variants not as expected');
   return parsed.data;
-};
-
-/**
- * The JSON array or object that starts at `from`, cut where its brackets
- * close — strings and escapes skipped, so a "]" in a title doesn't end it
- * early.
- */
-const jsonArrayAt = (text: string, from: number): string => {
-  let depth = 0;
-  let inString = false;
-  for (let i = from; i < text.length; i += 1) {
-    const char = text[i];
-    if (inString) {
-      if (char === '\\') i += 1;
-      else if (char === '"') inString = false;
-    } else if (char === '"') {
-      inString = true;
-    } else if (char === '[' || char === '{') {
-      depth += 1;
-    } else if (char === ']' || char === '}') {
-      depth -= 1;
-      if (depth === 0) return text.slice(from, i + 1);
-    }
-  }
-  return '';
 };
